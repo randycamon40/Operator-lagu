@@ -169,7 +169,7 @@ const sl=k=>k==="AKAD"?"Sesi Akad":"Sesi "+k;
 let S={page:"beranda",sub:"check",session:null,songId:null,playing:false,muted:false,elapsed:0,remaining:0,putaran:1,keluarga:false,finished:{},played:{},mode:"timer",audioDur:null,cr:false,openSess:undefined,of:null};
 let names=LS.get("sc-filenames-v5",{}),imp=LS.get("sc-import-names-v5",{}),songOrder=LS.get("sc-order-v5",null),chk=LS.get("sc-checklist",{});
 if(!Array.isArray(songOrder)||songOrder.length!==N||SONGS.some(s=>!songOrder.includes(s.id)))songOrder=SONGS.map(s=>s.id);
-let seekOn=LS.get("sc-seek",true),confirmNext=LS.get("sc-cn",false),nextArm=false,naT,q="",dim=false,master=LS.get("sc-vol",100),wakePref=LS.get("sc-wake",true),pend=[],impMsg="",resumeAt=0,restored=false;
+let autoSave=LS.get("sc-autosave",true),seekOn=LS.get("sc-seek",true),confirmNext=LS.get("sc-cn",false),nextArm=false,naT,q="",dim=false,master=LS.get("sc-vol",100),wakePref=LS.get("sc-wake",true),pend=[],impMsg="",resumeAt=0,restored=false;
 let ccArm=false,ccT,vr={},busy=false,aiSt={s:"idle",m:""},AI=Object.assign({prov:"gemini"},LS.get("sc-ai",{}));for(const k of["m","cm","k","b"])AI[k]=AI[k]||{};
 let blob={},cs={},dls={},audio=$("audio"),tok=0,fadeIv=null;
 const fname=s=>(names[s.id]||s.filename).trim()||s.filename,cands=s=>{const f=fname(s);return["./"+f,"./audio/"+f]};
@@ -261,8 +261,10 @@ function match(name){const n=nn(name);if(n.length<3)return null;
  for(const f of[s=>nn(fname(s))===n,s=>nn(s.title+s.artist)===n,s=>nn(s.title)===n,s=>{const t=nn(s.title);return n.includes(t)||t.includes(n)}]){const r=SONGS.filter(f);if(r.length===1)return r[0]}return null}
 async function saveImport(id,file){delete vr[id];try{if("caches" in window)await(await caches.open(IC)).put("import:"+id,new Response(file.slice(0),{headers:{"Content-Type":file.type||"audio/mpeg"}}))}catch{}
  imp[id]=file.name;LS.set("sc-import-names-v5",imp);if(blob[id])try{URL.revokeObjectURL(blob[id])}catch{}blob[id]=URL.createObjectURL(file);cs[id]="found";dls[id]="done";toast("Import berhasil: "+by(id).title+" ← "+file.name)}
-async function importFiles(files){let ok=0,n=0;for(const f of files){const s=match(f.name);if(s){await saveImport(s.id,f);ok++}else{const r=rank(f.name)[0];pend.push({f,name:f.name,sel:r.sc>=.4?r.s.id:0});n++}}
- impMsg=ok+" dari "+files.length+" file cocok otomatis."+(n?" "+n+" belum cocok — ubah nama / cek kecocokan di bawah.":" Semua cocok!");render();if(n&&aiSt.s==="ok")checkMatches(true)}
+async function importFiles(files){let ok=0,n=0;for(const f of files){const s=match(f.name);if(s&&autoSave){await saveImport(s.id,f);ok++}else{const r=rank(f.name)[0];pend.push({f,name:f.name,sel:s?s.id:(r.sc>=.4?r.s.id:0)});n++}}
+ impMsg=autoSave?ok+" dari "+files.length+" file cocok & tersimpan ke cache."+(n?" "+n+" belum cocok — ubah nama / cek kecocokan di bawah.":" Semua cocok!"):n+" file masuk antrean — cek kecocokan, lalu Simpan atau Simpan Semua.";render();if(n)checkMatches(true,aiSt.s!=="ok")}
+async function savePend(only){let n=0;for(const o of[...pend]){if(!o.sel||(only==="ok"&&!(o.v&&o.v.k==="ok")))continue;await saveImport(o.sel,new File([o.f],o.name||o.f.name,{type:o.f.type}));pend.splice(pend.indexOf(o),1);n++}
+ toast(n?n+" file disimpan ke cache."+(pend.length?" "+pend.length+" masih di antrean.":""):"Tidak ada file yang memenuhi syarat.");render()}
 async function removeImport(id,quiet){try{if("caches" in window)await(await caches.open(IC)).delete("import:"+id)}catch{}
  delete imp[id];LS.set("sc-import-names-v5",imp);if(blob[id])try{URL.revokeObjectURL(blob[id])}catch{}delete blob[id];cs[id]="unknown";dls[id]="waiting";await fromCache(by(id));if(!quiet){toast("Import dihapus, balik ke file repo.");render()}}
 async function clearImports(){for(const id of Object.keys(imp))await removeImport(+id,true);toast("Semua import dihapus.");render()}
@@ -293,6 +295,11 @@ lmstudio:{n:"LM Studio (lokal)",t:"o",u:"http://localhost:1234/v1",nokey:1,m:[]}
 custom:{n:"Kustom (OpenAI-compatible)",t:"o",u:"",nokey:1,m:[]}};
 const saveAi=()=>LS.set("sc-ai",AI),aiModel=()=>AI.cm[AI.prov]||!PROV[AI.prov].m.length?(AI.m[AI.prov]||""):(AI.m[AI.prov]||PROV[AI.prov].m[0]);
 const aiReady=()=>!!(AI.k[AI.prov]||PROV[AI.prov].nokey);
+const hs=x=>{let h=0;for(const c of String(x))h=(h*31+c.charCodeAt(0))|0;return h},aiSig=()=>[AI.prov,hs(AI.k[AI.prov]||""),AI.b[AI.prov]||""].join("|");
+let okMap=LS.get("sc-ai-ok",{});
+function setSt(st,m){if(st==="ok")okMap[aiSig()]=Date.now();else delete okMap[aiSig()];LS.set("sc-ai-ok",okMap);aiSt={s:st,m:m||""}}
+function syncSt(){const t=okMap[aiSig()];aiSt=aiReady()&&t?{s:"ok",m:"Terhubung — status tersimpan, terakhir dites "+new Date(t).toLocaleString("id-ID")+". Tetap aktif setelah aplikasi dibuka lagi."}:{s:"idle",m:""}}
+syncSt();
 function aiBadge(){if(!aiReady())return`<span class="b">● Belum ada API key</span>`;
  return aiSt.s==="testing"?`<span class="b gd">● Menguji…</span>`:aiSt.s==="ok"?`<span class="b mn">● Terhubung</span>`:aiSt.s==="err"?`<span class="b rs">● Gagal</span>`:`<span class="b gd">● Belum dites</span>`}
 async function callAI(prompt,json){const P=PROV[AI.prov],key=AI.k[AI.prov]||"",model=aiModel(),base=(AI.b[AI.prov]||P.u).replace(/\/+$/,"");let url,h={"Content-Type":"application/json"},body;
@@ -310,7 +317,7 @@ async function callAI(prompt,json){const P=PROV[AI.prov],key=AI.k[AI.prov]||"",m
  if(!t)throw new Error("Balasan kosong dari model");return t}
 function readAi(){const g=k=>document.querySelector(`[data-ai="${k}"]`),p=AI.prov;if(g("k"))AI.k[p]=g("k").value.trim();if(g("mc"))AI.m[p]=g("mc").value.trim();if(g("b"))AI.b[p]=g("b").value.trim()}
 async function testAi(){readAi();saveAi();if(!aiReady()){aiSt={s:"idle",m:"Isi API key dulu."};render();return}aiSt={s:"testing",m:"Menghubungi "+PROV[AI.prov].n+"…"};render();
- try{const t=await callAI("Reply with the single word OK.");aiSt={s:"ok",m:"Terhubung ke "+PROV[AI.prov].n+" · "+aiModel()+" · balasan: "+t.trim().slice(0,30)}}catch(e){aiSt={s:"err",m:e.message}}render()}
+ try{const t=await callAI("Reply with the single word OK.");setSt("ok","Terhubung ke "+PROV[AI.prov].n+" · "+aiModel()+" · balasan: "+t.trim().slice(0,30))}catch(e){setSt("err",e.message)}render()}
 const STOP=new Set("mp3 m4a wav official audio video lyrics lyric lirik hd hq free download y2mate com www ssyoutube savefrom net kbps copy final ft feat".split(" "));
 const tk=x=>(x||"").toLowerCase().replace(/\.[a-z0-9]{2,4}$/,"").replace(/%20|[_\-.()\[\]{}+|,'’"]+/g," ").split(/\s+/).filter(t=>t&&!STOP.has(t)&&!/^\d{1,2}$/.test(t)&&!/^\d+k(bps)?$/.test(t));
 function lev(a,b){const m=[];for(let i=0;i<=a.length;i++)m[i]=[i];for(let j=1;j<=b.length;j++)m[0][j]=j;for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)m[i][j]=Math.min(m[i-1][j]+1,m[i][j-1]+1,m[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return m[a.length][b.length]}
@@ -324,10 +331,10 @@ function lv(it,r){const b=r[0],c=it.cur?r.find(x=>x.s.id===it.cur):null;
   return{k:pc>=45?"warn":"bad",pct:pc,src:"Lokal",why:"Kemiripan rendah, cek manual"}}
  const pc=Math.round(b.sc*100);const amb=r[1]&&b.sc-r[1].sc<.1;return{k:pc>=75&&!amb?"ok":pc>=45?"warn":"bad",pct:pc,src:"Lokal",sug:pc>=40?b.s.id:0,why:pc>=40?(amb?"Ada 2 lagu mirip, cek manual / pakai AI. Saran: ":"Saran: ")+b.s.title+" — "+b.s.artist:"Tidak ada lagu yang mirip"}}
 function applyV(k,v){if(k[0]==="p"){const o=pend[+k.slice(1)];if(o){o.v=v;if(!o.sel&&v.sug)o.sel=v.sug}}else vr[k.slice(1)]=v}
-async function checkMatches(silent){if(busy)return;const items=[...pend.map((o,i)=>({k:"p"+i,name:o.name,cur:o.sel||0})),...Object.keys(imp).map(id=>({k:"i"+id,name:imp[id],cur:+id}))];
+async function checkMatches(silent,localOnly){if(busy)return;const items=[...pend.map((o,i)=>({k:"p"+i,name:o.name,cur:o.sel||0})),...Object.keys(imp).map(id=>({k:"i"+id,name:imp[id],cur:+id}))];
  if(!items.length){toast("Belum ada file import untuk dicek.");return}
  for(const it of items)applyV(it.k,lv(it,rank(it.name)));render();
- if(!aiReady()){if(!silent)toast("Cek lokal selesai. Hubungkan AI di Setelan untuk hasil lebih akurat.");return}
+ if(localOnly||!aiReady()){if(!silent)toast("Cek lokal selesai. Hubungkan AI di Setelan untuk hasil lebih akurat.");return}
  busy=true;toast("Menanyakan AI "+PROV[AI.prov].n+"…");
  try{const songs=SONGS.map(x=>({id:x.id,title:x.title,artist:x.artist,file:fname(x)}));
   const t=await callAI("You match downloaded audio filenames to a fixed song list for a wedding sound-cue app. Filenames may contain noise (site names like y2mate, bitrate, 'official', underscores, typos, different word order, missing artist or track numbers). Distinguish same-title songs by artist/version (e.g. Saxophone instrumental vs original singer).\nSONGS: "+JSON.stringify(songs)+"\nFILES: "+JSON.stringify(items.map(i=>({k:i.k,name:i.name})))+"\nFor each file give the single best song id, or null if no song plausibly matches. Respond ONLY with a JSON array: [{\"k\":\"...\",\"id\":number|null,\"conf\":0-1,\"why\":\"alasan singkat dalam bahasa Indonesia\"}]",true);
@@ -338,8 +345,8 @@ async function checkMatches(silent){if(busy)return;const items=[...pend.map((o,i
    else if(it.cur)v={k:"bad",pct:pc,src:"AI",sug:id,why:"AI menyarankan: "+sg.title+" — "+sg.artist+w};
    else v={k:cf>=.75?"ok":cf>=.45?"warn":"bad",pct:pc,src:"AI",sug:id,why:"AI: "+sg.title+" — "+sg.artist+w};
    applyV(it.k,v);n++}
-  aiSt={s:"ok",m:"AI selesai mengecek "+n+" file."};toast("AI selesai mengecek "+n+" file.")}
- catch(e){aiSt={s:"err",m:e.message};toast("AI gagal: "+e.message+" — hasil lokal dipakai.")}
+  setSt("ok","AI selesai mengecek "+n+" file.");toast("AI selesai mengecek "+n+" file.")}
+ catch(e){setSt("err",e.message);toast("AI gagal: "+e.message+" — hasil lokal dipakai.")}
  busy=false;render()}
 async function cacheDel(keys){try{if("caches" in window){const c=await caches.open(CACHE);for(const k of keys)await c.delete(k)}}catch{}}
 function dropBlob(id){if(imp[id])return;if(blob[id]&&id!==S.songId)try{URL.revokeObjectURL(blob[id])}catch{}delete blob[id];cs[id]="unknown";dls[id]="waiting"}
@@ -352,7 +359,7 @@ function aiChange(t,d){const p=AI.prov,v=t.value;
  else if(d==="pn"){const o=pend[+t.dataset.i];if(o){o.name=v.trim()||o.f.name;o.v=null;const r=rank(o.name)[0];if(r.sc>=.4)o.sel=r.s.id}}
  else if(d==="ps"){const o=pend[+t.dataset.i];if(o)o.sel=parseInt(v||"0",10)}
  else if(d==="in"){const id=+t.dataset.i;if(v.trim()){imp[id]=v.trim();LS.set("sc-import-names-v5",imp);delete vr[id]}}
- if(["p","m","mc","k","b"].includes(d)){aiSt={s:"idle",m:""};saveAi()}render()}
+ if(["p","m","mc","k","b"].includes(d)){saveAi();syncSt()}render()}
 const vbd=v=>`<div class="bs" style="margin-top:6px"><span class="b ${v.k==="ok"?"mn":v.k==="warn"?"gd":"rs"}">${v.k==="ok"?"✓ COCOK":v.k==="warn"?"⚠ RAGU":"✕ TIDAK COCOK"} ${v.pct}%</span><span class="b">${v.src}</span></div>${v.why?`<p class="mu" style="margin-top:4px">${esc(v.why)}</p>`:""}`;
 function aiCard(){const P=PROV[AI.prov],cm=!!AI.cm[AI.prov]||!P.m.length,mod=aiModel();
  return`<section class="card"><div class="row"><h3>Konfigurasi AI</h3>${aiBadge()}</div>
@@ -422,10 +429,10 @@ function check(){const t=S.sub,done=CHECKS.filter(c=>chk[c[0]]).length;
  <div class="g2"><button class="btn s" data-a="ro">${ic("redo")}Reset Urutan Lagu</button><button class="btn s" data-a="ci">${ic("trash")}Hapus Semua Import</button></div>
  ${impMsg?`<div class="note">${esc(impMsg)}</div>`:""}
  ${pend.length?`<p class="mu" style="margin-top:12px;font-weight:800">BELUM COCOK — UBAH NAMA &amp; PILIH LAGU (${pend.length})</p>`:""}
- ${pend.map((o,i)=>`<div class="mb" style="margin-top:8px"><input type="text" data-ai="pn" data-i="${i}" value="${esc(o.name)}" style="margin-top:0" autocapitalize="off"><select id="ps${i}" data-ai="ps" data-i="${i}"><option value="">— Pilih lagu —</option>${SONGS.map(x=>`<option value="${x.id}" ${o.sel===x.id?"selected":""}>${esc(x.title)} — ${esc(x.artist)}</option>`).join("")}</select>${o.v?vbd(o.v):""}<div class="g2"><button class="btn s p" data-a="pa" data-v="${i}">Simpan ke lagu ini</button><button class="btn s" data-a="px" data-v="${i}">${ic("trash")}Buang</button></div></div>`).join("")}
- ${pend.length>1?`<div class="stack" style="margin-top:8px"><button class="btn s" data-a="pall">${ic("ok")}Simpan Semua yang Sudah Dipilih</button></div>`:""}
+ ${pend.map((o,i)=>`<div class="mb" style="margin-top:8px"><input type="text" data-ai="pn" data-i="${i}" value="${esc(o.name)}" style="margin-top:0" autocapitalize="off"><select id="ps${i}" data-ai="ps" data-i="${i}"><option value="">— Pilih lagu —</option>${SONGS.map(x=>`<option value="${x.id}" ${o.sel===x.id?"selected":""}>${esc(x.title)} — ${esc(x.artist)}</option>`).join("")}</select>${o.v?vbd(o.v):""}<div class="g2"><button class="btn s p" data-a="pa" data-v="${i}">Simpan ke Cache</button><button class="btn s" data-a="px" data-v="${i}">${ic("trash")}Buang</button></div></div>`).join("")}
+ ${pend.length?(k=>`<div class="g2"><button class="btn s p" data-a="pok" ${k?"":"disabled"}>${ic("ok")}Simpan Semua yang Cocok (${k})</button><button class="btn s" data-a="pall">Simpan Semua yang Dipilih</button></div>`)(pend.filter(o=>o.sel&&o.v&&o.v.k==="ok").length):""}
  <p class="mu" style="margin-top:12px;font-weight:800">FILE IMPORT (NAMA BISA DIUBAH)</p><div class="stack" style="margin-top:6px">${Object.keys(imp).length?Object.keys(imp).map(id=>{const v=vr[id];return`<div class="mb"><div class="row"><b style="font-size:13px">${esc(by(+id).title)} <span class="mu">${esc(by(+id).artist)}</span></b><button data-a="ri" data-v="${id}" style="color:var(--rs)" aria-label="Hapus">${ic("trash")}</button></div><input type="text" data-ai="in" data-i="${id}" value="${esc(imp[id])}" autocapitalize="off">${v?vbd(v):""}${v&&v.sug&&v.sug!==+id?`<div class="stack" style="margin-top:6px"><button class="btn s" data-a="mvi" data-v="${id},${v.sug}">Pindahkan ke: ${esc(by(v.sug).title)}</button></div>`:""}</div>`}).join(""):`<p class="mu">Belum ada import. File repo yang dipakai.</p>`}</div></section>${aiCard()}
- <section class="card"><h3>Tampilan &amp; Perangkat</h3><div class="stack"><button class="sw ${dim?"on":""}" data-a="dim">${ic("moon")}<span>Mode Layar Redup</span><i>${dim?"ON":"OFF"}</i></button><button class="sw ${wakePref?"on":""}" data-a="wk">${ic("vol")}<span>Layar Tetap Menyala saat Play</span><i>${wakePref?"ON":"OFF"}</i></button><button class="sw ${seekOn?"on":""}" data-a="seek">${ic("skip")}<span>Bar Progress Bisa Ditekan (Lompat Posisi)</span><i>${seekOn?"ON":"OFF"}</i></button><button class="sw ${confirmNext?"on":""}" data-a="cn">${ic("lock")}<span>Konfirmasi Next Sesi (tekan 2x)</span><i>${confirmNext?"ON":"OFF"}</i></button><button class="btn s" data-a="fo">${ic("fade")}Fade Out 3 Detik</button></div></section>
+ <section class="card"><h3>Tampilan &amp; Perangkat</h3><div class="stack"><button class="sw ${dim?"on":""}" data-a="dim">${ic("moon")}<span>Mode Layar Redup</span><i>${dim?"ON":"OFF"}</i></button><button class="sw ${wakePref?"on":""}" data-a="wk">${ic("vol")}<span>Layar Tetap Menyala saat Play</span><i>${wakePref?"ON":"OFF"}</i></button><button class="sw ${seekOn?"on":""}" data-a="seek">${ic("skip")}<span>Bar Progress Bisa Ditekan (Lompat Posisi)</span><i>${seekOn?"ON":"OFF"}</i></button><button class="sw ${confirmNext?"on":""}" data-a="cn">${ic("lock")}<span>Konfirmasi Next Sesi (tekan 2x)</span><i>${confirmNext?"ON":"OFF"}</i></button><button class="sw ${autoSave?"on":""}" data-a="asv">${ic("ok")}<span>Simpan Otomatis File yang Cocok Persis</span><i>${autoSave?"ON":"OFF"}</i></button><button class="btn s" data-a="fo">${ic("fade")}Fade Out 3 Detik</button></div></section>
  <section class="card"><h3>Reset</h3><p class="mu" style="margin:4px 0 8px">Kembalikan semua sesi, lagu, dan toggle ke awal.</p>${resetBtns()}</section>`;
  if(t==="file"){const c=SONGS.filter(s=>blob[s.id]||dls[s.id]==="done").length;
  h+=`<section class="card"><h3>File Lagu</h3><p class="mu" style="margin-top:6px">Taruh MP3 di folder yang sama dengan index.html, atau di folder audio/. Tekan Test Sound untuk verifikasi — file berstatus Ada dipakai saat Play, sisanya jalan Mode Timer.</p><div class="stack"><button class="btn p s" data-a="rd">${ic("dl")}Download Ulang Cache (${c}/${N} tersimpan)</button><button class="btn s ${ccArm?"d":""}" data-a="cca">${ic("trash")}${ccArm?"Tekan Lagi untuk Hapus Semua":"Hapus Semua Cache Lagu"}</button></div><p class="mu" style="margin-top:8px;font-size:11px">Hanya menghapus cache lagu milik aplikasi ini. Cache browser lain, pengaturan, dan checklist tidak ikut terhapus. File import tidak ikut — hapus lewat Setelan.</p></section>`+SONGS.map(s=>{
@@ -477,9 +484,9 @@ mv:v=>{const[a,b]=v.split(",");moveSong(+a,+b)},pj:v=>{S.page="beranda";playSess
 of:v=>{S.of=S.of===+v?null:+v;render()},sn:v=>saveName(+v,$("fn"+v).value),ts:v=>testSound(+v),ri:v=>removeImport(+v),ro:resetOrder,ci:clearImports,gi:()=>$("gi").click(),
 pa:async v=>{const i=+v,o=pend[i];if(!o)return;const id=parseInt(($("ps"+i)||{}).value||o.sel||"0",10);if(!id){toast("Pilih lagu dulu.");return}await saveImport(id,new File([o.f],o.name||o.f.name,{type:o.f.type}));pend.splice(i,1);render()},
 px:v=>{pend.splice(+v,1);render()},
-pall:async()=>{let n=0;for(const o of[...pend]){if(!o.sel)continue;await saveImport(o.sel,new File([o.f],o.name||o.f.name,{type:o.f.type}));pend.splice(pend.indexOf(o),1);n++}toast(n+" file disimpan."+(pend.length?" "+pend.length+" belum dipilih.":""));render()},
+pall:()=>savePend(),pok:()=>savePend("ok"),asv:()=>{autoSave=!autoSave;LS.set("sc-autosave",autoSave);render()},
 cmx:()=>checkMatches(),mvi:v=>{const[a,b]=v.split(",");moveImport(+a,+b)},
-aik:()=>{const i=$("aiK");if(i)i.type=i.type==="password"?"text":"password"},ait:testAi,aid:()=>{AI.k[AI.prov]="";aiSt={s:"idle",m:""};saveAi();render()},
+aik:()=>{const i=$("aiK");if(i)i.type=i.type==="password"?"text":"password"},ait:testAi,aid:()=>{AI.k[AI.prov]="";saveAi();syncSt();render()},
 wk:()=>{wakePref=!wakePref;LS.set("sc-wake",wakePref);wakePref?(S.playing&&wakeOn()):wakeOff();render()},rd:reDownload,cc1:v=>clearSongCache(+v),cca:()=>{if(!ccArm){ccArm=true;clearTimeout(ccT);ccT=setTimeout(()=>{ccArm=false;render()},4000);render();return}clearTimeout(ccT);clearAllCache()},dl:downloadAll,enter:enterApp,skipSp:()=>{$("splash").classList.add("hid");enterApp()}};
 document.addEventListener("click",e=>{const t=e.target.closest("[data-a]");if(!t)return;const f=A[t.dataset.a];if(f)f(t.dataset.v,t)});
 document.addEventListener("input",e=>{const t=e.target;
