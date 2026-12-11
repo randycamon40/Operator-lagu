@@ -34,7 +34,7 @@ h1,h2,h3,p{margin:0}h2{font-size:19px;line-height:1.3;margin:8px 0 4px}h3{font-s
 .note{margin-top:10px;border-radius:12px;padding:9px 11px;font-size:12px;line-height:1.5;background:rgba(232,193,112,.1);color:#F6E3B0}.note.rs{background:rgba(255,107,129,.12);border:1px solid var(--rs);color:#FFC9D1;font-weight:800}
 .big{font-weight:800}.tm{font-size:42px;font-weight:800;line-height:1;color:var(--gd);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .bar{height:6px;border-radius:9px;background:var(--s3);overflow:hidden;margin-top:12px}.bar i{display:block;height:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,var(--gd),var(--mn))}
-.sk{padding:9px 0;margin-top:4px}.sk .bar,.sk .vb{margin-top:0}.sk.on{cursor:pointer;touch-action:none}.sk.on .bar,.sk.on .vb{height:12px}
+.sk{padding:9px 0;margin-top:4px}.sk .bar,.sk .vb{margin-top:0}.sk.on{cursor:pointer;touch-action:pan-y}.vsl{flex:1;padding:12px 0;cursor:pointer;touch-action:pan-y}.vsl .bar{margin:0;height:10px}.vbtn{width:40px;height:40px;border-radius:12px;background:var(--s3);font-weight:800;font-size:18px;flex:none}.sk.on .bar,.sk.on .vb{height:12px}
 .vb{position:relative;margin-top:12px;height:6px;border-radius:9px;background:var(--s3)}.vb i{position:absolute;left:0;top:0;bottom:0;width:100%;transform-origin:left;border-radius:9px;background:var(--mn)}.vb u{position:absolute;top:-4px;height:14px;width:3px;background:var(--gd)}
 .sw{width:100%;display:flex;align-items:center;gap:10px;min-height:48px;padding:0 14px;border-radius:14px;background:var(--s3);font-weight:800;font-size:13px;text-align:left}.sw span{flex:1}
 .sw i{font-style:normal;font-size:11px;padding:3px 10px;border-radius:99px;background:rgba(0,0,0,.35)}.sw.on{background:rgba(110,231,183,.16);color:var(--mn)}.sw.on i{background:var(--mn);color:#05160E}
@@ -97,14 +97,14 @@ input[type=text],select{width:100%;background:rgba(0,0,0,.3);border:1px solid va
 <symbol id="i-fade" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></symbol>
 </defs></svg>
 
-<div id="splash"><div class="sp">
+<div id="splash" class="hid"><div class="sp">
  <div class="ct" style="margin-top:6px"><p class="ey">SOUND CUE · WEDDING</p><h1 style="font-size:30px;font-weight:800;margin-top:6px;letter-spacing:-.02em">Wedding Ulfa &amp; Adimas</h1><p class="mu">Menyiapkan lagu — load dari repo</p></div>
  <div id="eq" class="eq hid"><span></span><span style="animation-delay:.1s"></span><span style="animation-delay:.2s"></span><span style="animation-delay:.3s"></span><span style="animation-delay:.4s"></span><span style="animation-delay:.5s"></span><span style="animation-delay:.6s"></span></div>
  <section class="card">
   <div class="ct"><div class="pct" id="spP">0%</div><p id="spS" style="font-weight:800" class="mu">Memeriksa cache…</p></div>
   <div class="bar" style="height:10px"><i id="spB"></i></div>
   <div class="ct"><p id="spF" class="num gdt" style="word-break:break-all;font-weight:700">Memeriksa cache lama…</p><p id="spZ" class="mu num">0.0 MB</p><p id="spM" style="color:var(--mn);font-weight:800;font-size:12px">Memeriksa cache…</p></div>
-  <div class="stack"><div id="spA" class="stack" style="margin:0"></div><button class="btn s" data-a="skipSp" style="text-decoration:underline">Lewati Download — Mode Timer</button></div>
+  <div class="stack"><div id="spA" class="stack" style="margin:0"></div><button class="btn s" data-a="skipSp" style="text-decoration:underline">Tutup — Kembali ke Aplikasi</button></div>
   <div id="spX" class="note rs hid"><b>File gagal di-download</b><br><span style="font-weight:600">File ini akan jalan mode timer.</span><ul id="spL" style="margin:6px 0 0;padding-left:16px;font-weight:600"></ul></div>
  </section>
  <section class="card"><p class="mu" style="font-weight:800;margin-bottom:6px">DAFTAR LAGU · <span id="spC">0/20 TERSIMPAN</span></p><div id="spList"></div>
@@ -170,45 +170,54 @@ let S={page:"beranda",sub:"check",session:null,songId:null,playing:false,muted:f
 let names=LS.get("sc-filenames-v5",{}),imp=LS.get("sc-import-names-v5",{}),songOrder=LS.get("sc-order-v5",null),chk=LS.get("sc-checklist",{});
 if(!Array.isArray(songOrder)||songOrder.length!==N||SONGS.some(s=>!songOrder.includes(s.id)))songOrder=SONGS.map(s=>s.id);
 let autoSave=LS.get("sc-autosave",true),seekOn=LS.get("sc-seek",true),confirmNext=LS.get("sc-cn",false),nextArm=false,naT,q="",dim=false,master=LS.get("sc-vol",100),wakePref=LS.get("sc-wake",true),pend=[],impMsg="",resumeAt=0,restored=false;
-let ccArm=false,ccT,vr={},busy=false,aiSt={s:"idle",m:""},AI=Object.assign({prov:"gemini"},LS.get("sc-ai",{}));for(const k of["m","cm","k","b"])AI[k]=AI[k]||{};
+let durs=LS.get("sc-dur",{}),cu=null,pt=0,ccArm=false,ccT,vr={},busy=false,aiSt={s:"idle",m:""},AI=Object.assign({prov:"gemini"},LS.get("sc-ai",{}));for(const k of["m","cm","k","b"])AI[k]=AI[k]||{};
 let blob={},cs={},dls={},audio=$("audio"),tok=0,fadeIv=null;
 const fname=s=>(names[s.id]||s.filename).trim()||s.filename,cands=s=>{const f=fname(s);return["./"+f,"./audio/"+f]};
 const songsOf=k=>SONGS.filter(s=>s.session===k).sort((a,b)=>songOrder.indexOf(a.id)-songOrder.indexOf(b.id));
 const playable=k=>k==="AKAD"?[]:songsOf(k).filter(s=>!(s.id===3&&!S.keluarga));
-const sessDur=k=>playable(k).reduce((a,s)=>a+(s.duration||0),0);
+const durOf=s=>durs[s.id]||s.duration,sessDur=k=>playable(k).reduce((a,s)=>a+(durOf(s)||0),0);
 function estStart(k){let b=27000;for(const x of ORDER){if(x===k)break;b+=sessDur(x)}return p2(Math.floor(b/3600)%24)+":"+p2(Math.floor(b%3600/60))}
 const cur=()=>by(S.songId)||null,effDur=s=>S.mode==="audio"&&S.audioDur?S.audioDur:s.duration,remOf=s=>S.mode==="audio"&&S.audioDur?Math.max(0,Math.ceil(S.audioDur-S.elapsed)):S.remaining;
 const nDone=()=>Object.values(S.finished).filter(Boolean).length;
 let tT;function toast(m){const e=$("toast");e.textContent=m;e.classList.add("show");clearTimeout(tT);tT=setTimeout(()=>e.classList.remove("show"),3800)}
 
 /* ---------- persist (fitur baru: auto-save) ---------- */
-function persist(){LS.set("sc-state-v6",{session:S.session,songId:S.songId,putaran:S.putaran,keluarga:S.keluarga,finished:S.finished,played:S.played,elapsed:S.elapsed,remaining:S.remaining,openSess:S.openSess||null})}
+function persist(){LS.set("sc-state-v6",{session:S.session,songId:S.songId,putaran:S.putaran,keluarga:S.keluarga,finished:S.finished,played:S.played,elapsed:S.elapsed,remaining:S.remaining,openSess:S.openSess||null,playing:S.playing,t:Date.now()})}
 (function(){const o=LS.get("sc-state-v6",null);if(!o||!(o.session||Object.keys(o.finished||{}).length))return;
 Object.assign(S,{session:o.session,songId:o.songId,putaran:o.putaran||1,keluarga:!!o.keluarga,finished:o.finished||{},played:o.played||{},elapsed:o.elapsed||0,remaining:o.remaining||0,muted:o.session==="AKAD"});
-resumeAt=o.elapsed||0;restored=!!o.session})();
+resumeAt=o.elapsed||0;restored=!!o.session;const gap=o.playing&&o.t?(Date.now()-o.t)/1000:0;if(o.session&&gap>3&&gap<43200)catchUp(gap)})();
 
+/* ---------- catch-up (progress tetap dihitung saat app tertutup) ---------- */
+function catchUp(gap){const k=S.session;
+ if(k==="AKAD"){S.elapsed=Math.floor(S.elapsed+gap);resumeAt=0;cu={gap,txt:"Akad berjalan "+fmt(S.elapsed)};return}
+ const l=playable(k);let i=l.findIndex(x=>x.id===S.songId);if(i<0)return;let pos=S.elapsed+gap,put=S.putaran,g=0;
+ while(g++<500){const d=durOf(l[i]);if(!d||pos<d)break;pos-=d;i++;if(i>=l.length){i=0;put++}}
+ const x=l[i],d=durOf(x);S.songId=x.id;S.putaran=put;S.elapsed=Math.floor(pos);S.remaining=d?Math.max(0,Math.ceil(d-pos)):0;S.played[x.id]=true;resumeAt=pos;cu={gap,txt:x.title+" · "+fmt(pos)}}
+const fmtGap=g=>g>=3600?(g/3600).toFixed(1)+" jam":g>=60?Math.round(g/60)+" menit":Math.round(g)+" detik";
+const cuBanner=()=>cu?`<section class="card" style="border-color:var(--gd)"><span class="b gd">SESI SEMPAT TERHENTI</span><h3 style="margin-top:8px">Aplikasi tertutup ±${fmtGap(cu.gap)}</h3><p class="mu" style="margin-top:4px">Posisi diperkirakan sekarang: <b style="color:var(--tx)">${esc(cu.txt)}</b>. Progress tetap dihitung selama aplikasi tertutup.</p><div class="g2"><button class="btn p" data-a="cuy">${ic("play")}Lanjutkan di Posisi Ini</button><button class="btn" data-a="cun">Tutup</button></div></section>`:"";
 /* ---------- volume, wake lock, media session ---------- */
 const ruleVol=()=>{const s=cur();return s&&s.id===8?(S.elapsed<120?.35:S.elapsed<130?.6:1):1};
+function setMaster(v){master=Math.max(0,Math.min(100,Math.round(v)));LS.set("sc-vol",master);setT("mvv",master+"%");const i=$("mvi");if(i)i.style.transform=`scaleX(${master/100})`;applyVol()}
 function applyVol(){if(fadeIv)return;try{audio.volume=S.muted?0:Math.min(1,ruleVol()*master/100)}catch{}}
 let wake=null;
 async function wakeOn(){if(!wakePref||!navigator.wakeLock||wake)return;try{wake=await navigator.wakeLock.request("screen");wake.addEventListener("release",()=>{wake=null})}catch{wake=null}}
 function wakeOff(){try{wake&&wake.release()}catch{}wake=null}
 function media(){if(!("mediaSession" in navigator))return;const s=cur();try{navigator.mediaSession.metadata=s?new MediaMetadata({title:s.title,artist:s.artist,album:"Wedding Ulfa & Adimas"}):null;navigator.mediaSession.playbackState=S.playing?"playing":"paused"}catch{}}
-try{const m=navigator.mediaSession;m.setActionHandler("play",()=>{if(!S.playing)togglePlay()});m.setActionHandler("pause",()=>{if(S.playing)togglePlay()});m.setActionHandler("nexttrack",skipSong);m.setActionHandler("previoustrack",prevSong)}catch{}
-document.addEventListener("visibilitychange",()=>{if(document.hidden)persist();else if(S.playing)wakeOn()});addEventListener("pagehide",persist);
+try{const m=navigator.mediaSession;m.setActionHandler("play",()=>{if(!S.playing)togglePlay()});m.setActionHandler("pause",()=>{if(S.playing)togglePlay()});m.setActionHandler("nexttrack",skipSong);m.setActionHandler("previoustrack",prevSong);m.setActionHandler("seekto",d=>{if(d.seekTime!=null&&S.mode==="audio")try{audio.currentTime=d.seekTime}catch{}})}catch{}
+document.addEventListener("visibilitychange",()=>{if(document.hidden){persist();return}if(S.playing){wakeOn();if(S.mode==="audio"&&audio.paused&&!fadeIv)audio.play().catch(()=>{S.playing=false;render();toast("Audio dihentikan sistem — tekan Play untuk lanjut.")})}});addEventListener("pagehide",persist);
 
 /* ---------- playback ---------- */
 function unlockAudio(){try{const c=new(window.AudioContext||window.webkitAudioContext)();c.resume&&c.resume();const o=c.createOscillator(),g=c.createGain();o.frequency.value=880;g.gain.setValueAtTime(.0001,c.currentTime);g.gain.exponentialRampToValueAtTime(.1,c.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+.3);o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.35);o.onended=()=>{try{c.close()}catch{}}}catch{}}
 function clearFade(){if(fadeIv){clearInterval(fadeIv);fadeIv=null}}
-function playSession(k,start){unlockAudio();clearFade();S.openSess=k;
+function playSession(k,start){cu=null;unlockAudio();clearFade();S.openSess=k;
  if(k==="AKAD"){Object.assign(S,{session:"AKAD",songId:null,playing:true,muted:true,elapsed:0,remaining:0,putaran:1,mode:"timer",audioDur:null});try{audio.pause()}catch{}wakeOn();toast("Akad dimulai — MUTE semua.");media();render();return}
  S.session=k;S.muted=false;S.putaran=1;const f=start||playable(k)[0];if(!f){toast("Sesi ini tidak ada lagu yang bisa dimainkan.");return}
  startSong(f,1);toast(sl(k)+" dimulai.")}
-function startSong(s,put){clearFade();resumeAt=0;if(put)S.putaran=put;Object.assign(S,{songId:s.id,elapsed:0,remaining:s.duration||0,playing:true,mode:"checking",audioDur:null});S.played[s.id]=true;try{audio.pause()}catch{}wakeOn();media();setup(s);render()}
+function startSong(s,put){cu=null;clearFade();resumeAt=0;if(put)S.putaran=put;Object.assign(S,{songId:s.id,elapsed:0,remaining:s.duration||0,playing:true,mode:"checking",audioDur:null});S.played[s.id]=true;try{audio.pause()}catch{}wakeOn();media();setup(s);render()}
 function togglePlaySession(k){S.session===k?togglePlay():playSession(k)}
 function togglePlay(){if(!S.session){playSession("A");return}S.playing?pauseSession():resumeSession()}
 function pauseSession(){clearFade();S.playing=false;try{audio.pause()}catch{}const s=cur();if(s)toast("Pause — "+s.title);wakeOff();media();render()}
-function resumeSession(){unlockAudio();S.playing=true;const s=cur();if(s)toast("Play — "+s.title);wakeOn();
+function resumeSession(){cu=null;unlockAudio();S.playing=true;const s=cur();if(s)toast("Play — "+s.title);wakeOn();
  if(S.session==="AKAD")S.muted=true;else{S.muted=false;applyVol();if(S.mode==="audio"){try{audio.play().catch(()=>{})}catch{}}else if(s)setup(s)}media();render()}
 function finishSessionBy(k){S.finished[k]=true;const n=ORDER[ORDER.indexOf(k)+1];toast(k==="AKAD"?"Akad selesai — Sesi C (Nadin) siap dimainkan.":n?`${sl(k)} selesai — ${sl(n)} siap dimainkan.`:`${sl(k)} selesai — semua sesi sudah dimainkan.`);render()}
 function nextSession(){if(!S.session){playSession("A");return}const k=S.session,n=ORDER[ORDER.indexOf(k)+1];S.finished[k]=true;if(!n){finishSessionBy(k);toast("Semua sesi sudah dimainkan.");return}playSession(n);toast(`${sl(k)} selesai — ${sl(n)} dimulai.`)}
@@ -243,10 +252,10 @@ async function setup(s){if(!s||!S.playing)return;const my=++tok;S.mode="checking
 audio.addEventListener("error",()=>{const s=cur();if(!s||!S.playing&&!audio.dataset.i)return;const i=parseInt(audio.dataset.i||"0",10),c=cands(s);
  if(i<c.length-1){audio.dataset.i=String(i+1);audio.src=c[i+1];audio.load();audio.play().catch(()=>{});return}
  cs[s.id]="missing";S.mode="timer";S.audioDur=null;render()});
-audio.addEventListener("loadedmetadata",()=>{if(!isFinite(audio.duration)||audio.duration<=0)return;S.audioDur=audio.duration;S.mode="audio";cs[S.songId]="found";
+audio.addEventListener("loadedmetadata",()=>{if(!isFinite(audio.duration)||audio.duration<=0)return;S.audioDur=audio.duration;S.mode="audio";cs[S.songId]="found";if(S.songId&&Math.abs((durs[S.songId]||0)-audio.duration)>1){durs[S.songId]=audio.duration;LS.set("sc-dur",durs)}
  if(resumeAt>0){try{audio.currentTime=Math.min(resumeAt,audio.duration-1)}catch{}resumeAt=0}
  S.elapsed=Math.floor(audio.currentTime);S.remaining=Math.max(0,Math.ceil(audio.duration-audio.currentTime));applyVol();render()});
-let pc=0;audio.addEventListener("timeupdate",()=>{if(S.mode!=="audio")return;const e=Math.floor(audio.currentTime);applyVol();if(e===S.elapsed)return;S.elapsed=e;if(isFinite(audio.duration))S.remaining=Math.max(0,Math.ceil(audio.duration-audio.currentTime));live();if(++pc%5==0)persist()});
+let pc=0;audio.addEventListener("timeupdate",()=>{if(S.mode!=="audio")return;const e=Math.floor(audio.currentTime);applyVol();if(e===S.elapsed)return;S.elapsed=e;if(isFinite(audio.duration))S.remaining=Math.max(0,Math.ceil(audio.duration-audio.currentTime));live();if(++pc%5==0){persist();try{navigator.mediaSession.setPositionState({duration:audio.duration,position:Math.min(audio.currentTime,audio.duration),playbackRate:1})}catch{}}});
 audio.addEventListener("ended",()=>{if(S.mode==="audio")advance()});
 
 /* ---------- order ---------- */
@@ -389,7 +398,7 @@ function np(){const s=cur();
  <div class="row" style="align-items:flex-end;margin-top:14px"><div><small class="mu">${e?"Sisa waktu":"Waktu berjalan"}</small><div class="tm" id="npM">${e?fmt(remOf(s)):fmt(S.elapsed)}</div></div><div style="text-align:right"><small class="mu">Elapsed</small><div class="num big" id="npE" style="font-size:18px">${fmt(S.elapsed)}</div></div></div>
  <p class="mu fn" style="margin-top:6px">${esc(fname(s))}</p>${e?`<div class="sk ${seekOn?"on":""}"><div class="bar"><i id="npB" style="transform:scaleX(${pr})"></i></div></div>`:""}${v}
  ${S.muted?`<div class="note rs">${ic("mute")} SUARA DIMUTE</div>`:""}${s.duration===null&&S.mode!=="audio"?`<div class="note">Timer manual — hitung naik, tidak auto-next. Pakai “Lagu Habis – Lanjut”.</div>`:""}`}
-function home(){const s=cur(),has=!!S.session,ak=S.session==="AKAD",tot=fmt(SONGS.reduce((a,x)=>a+(x.duration||0),0));let h="";
+function home(){const s=cur(),has=!!S.session,ak=S.session==="AKAD",tot=fmt(SONGS.reduce((a,x)=>a+(x.duration||0),0));let h=cuBanner();
  if(!has)h+=`<section class="card hero"><span class="b gd">BELUM ADA SESI AKTIF</span><h2>Siap — mulai dari 07:30</h2><p class="mu">Total ${tot} · ${N} lagu · 8 sesi. Selama belum pencet Next Sesi, lagu akan berulang.</p><div class="stack"><button class="btn p big" data-a="play" data-v="A">${ic("play")}Mulai Sesi A — Persiapan 07:30</button></div>${tg()}</section>`;
  else{const k=S.session;h+=`<section class="card hero"><div class="row"><span class="b mn">SESI SAAT INI</span><span class="b">${ORDER.indexOf(k)+1} dari 8</span></div><h2>${sl(k)} — ${SESSIONS[k].title}</h2><p class="mu"><b>Untuk:</b> ${SESSIONS[k].untuk}</p>
  <div class="g2 in"><div class="mb"><small>ESTIMASI MULAI</small><b class="gdt num">${estStart(k)}</b></div><div class="mb"><small>STATUS</small><b style="font-size:14px">${!S.playing?"PAUSE SESI":ak?"AKAD · MUTE":"PLAYING"}</b><em>${ak?"Mute semua":s?"Lagu • Putaran ke-"+S.putaran:"—"}</em></div></div>${ak?`<div class="note rs">AKAD — MUTE SEMUA. Selama prosesi akad lagu TIDAK diputar.</div>`:""}${tg()}</section>`}
@@ -402,7 +411,7 @@ function home(){const s=cur(),has=!!S.session,ak=S.session==="AKAD",tot=fmt(SONG
  ${s&&s.duration===null&&S.mode!=="audio"?`<div class="stack" style="margin-top:8px"><button class="btn s p" data-a="man">Lagu Habis – Lanjut →</button></div>`:""}
  <div class="stack" style="margin-top:8px"><button class="btn d" data-a="em">${ic("mute")}MUTE DARURAT</button></div>
  <div class="g2"><button class="btn s" data-a="dim">${ic("moon")}${dim?"Mode Normal":"Layar Redup"}</button><button class="btn s" data-a="lock">${ic("lock")}Kunci Layar</button></div>
- <label class="rg">${ic("vol")}<input type="range" id="mv" min="0" max="100" value="${master}" aria-label="Volume utama"><b class="num" id="mvv" style="width:38px;text-align:right">${master}%</b></label></section>`;
+ <div class="rg">${ic("vol")}<button class="vbtn" data-a="vd" aria-label="Volume turun">−</button><div class="vsl" id="mvb"><div class="bar"><i id="mvi" style="transform:scaleX(${master/100})"></i></div></div><button class="vbtn" data-a="vu" aria-label="Volume naik">+</button><b class="num" id="mvv" style="width:40px;text-align:right">${master}%</b></div><p class="mu" style="font-size:11px;margin-top:6px">Volume: geser mendatar pada bar atau pakai − / +. Tap pada bar tidak mengubah volume.</p></section>`;
  const n=ORDER[ORDER.indexOf(S.session)+1];
  h+=has?`<section class="card">${n?`<span class="mu" style="font-weight:800;letter-spacing:.06em">BERIKUTNYA</span><h2 style="font-size:17px">${sl(n)} — ${SESSIONS[n].title}</h2><p class="mu"><b>Untuk:</b> ${SESSIONS[n].untuk}</p><p class="mu" style="margin-top:6px">Estimasi mulai ${estStart(n)} · ${n==="AKAD"?"0 lagu · Mute":playable(n).length+" lagu"}</p><div class="stack" style="margin-top:10px"><button class="btn s" data-a="next">Pindah ke ${sl(n)} →</button></div>`:`<h2 style="font-size:17px">Selesai - Resepsi Dimulai</h2><p class="mu">Semua sesi sudah dimainkan.</p>`}</section>`:"";
  h+=`<p class="mu card" style="padding:12px 14px">Selama belum pencet Next Sesi, lagu akan berulang. Contoh: kalau sesi ada 3 lagu, habis lagu 3 balik lagi ke lagu 1, terus begitu sampai Next Sesi dipencet.</p>${resetBtns()}
@@ -458,7 +467,7 @@ function live(){const s=cur();
 let lt=Date.now();
 setInterval(()=>{const n=Date.now(),d=new Date(n),c=p2(d.getHours())+":"+p2(d.getMinutes())+":"+p2(d.getSeconds());setT("clock",c);setT("fC",c);
  const st=new Date(d);st.setHours(7,30,0,0);setT("fE",fmt(Math.max(0,(n-st)/1000)));
- const dt=Math.round((n-lt)/1000);if(dt<1)return;lt=n;if(!S.playing)return;
+ const dt=Math.round((n-lt)/1000);if(dt<1)return;lt=n;if(!S.playing)return;if(++pt%4===0)persist();
  if(S.session==="AKAD"){S.elapsed+=dt;live();return}
  const s=cur();if(!s||S.mode==="audio")return;S.elapsed+=dt;
  if(s.duration!==null){S.remaining=Math.max(0,S.remaining-dt);if(S.remaining<=0){advance();return}}
@@ -466,7 +475,7 @@ setInterval(()=>{const n=Date.now(),d=new Date(n),c=p2(d.getHours())+":"+p2(d.ge
 
 /* ---------- reset ---------- */
 let crT;function askReset(){if(!S.cr){S.cr=true;clearTimeout(crT);crT=setTimeout(()=>{S.cr=false;render()},4000);render();return}doReset()}
-function doReset(){clearFade();tok++;Object.assign(S,{session:null,songId:null,playing:false,elapsed:0,remaining:0,putaran:1,finished:{},played:{},keluarga:false,cr:false,muted:false,mode:"timer",audioDur:null,openSess:undefined,page:"beranda"});resumeAt=0;q="";
+function doReset(){cu=null;clearFade();tok++;Object.assign(S,{session:null,songId:null,playing:false,elapsed:0,remaining:0,putaran:1,finished:{},played:{},keluarga:false,cr:false,muted:false,mode:"timer",audioDur:null,openSess:undefined,page:"beranda"});resumeAt=0;q="";
  try{audio.pause();audio.removeAttribute("src");audio.load()}catch{}wakeOff();media();LS.set("sc-state-v6",null);toast("Semua direset.");render();scrollTo(0,0)}
 
 /* ---------- lock ---------- */
@@ -487,17 +496,21 @@ px:v=>{pend.splice(+v,1);render()},
 pall:()=>savePend(),pok:()=>savePend("ok"),asv:()=>{autoSave=!autoSave;LS.set("sc-autosave",autoSave);render()},
 cmx:()=>checkMatches(),mvi:v=>{const[a,b]=v.split(",");moveImport(+a,+b)},
 aik:()=>{const i=$("aiK");if(i)i.type=i.type==="password"?"text":"password"},ait:testAi,aid:()=>{AI.k[AI.prov]="";saveAi();syncSt();render()},
-wk:()=>{wakePref=!wakePref;LS.set("sc-wake",wakePref);wakePref?(S.playing&&wakeOn()):wakeOff();render()},rd:reDownload,cc1:v=>clearSongCache(+v),cca:()=>{if(!ccArm){ccArm=true;clearTimeout(ccT);ccT=setTimeout(()=>{ccArm=false;render()},4000);render();return}clearTimeout(ccT);clearAllCache()},dl:downloadAll,enter:enterApp,skipSp:()=>{$("splash").classList.add("hid");enterApp()}};
+wk:()=>{wakePref=!wakePref;LS.set("sc-wake",wakePref);wakePref?(S.playing&&wakeOn()):wakeOff();render()},rd:reDownload,cuy:()=>{cu=null;resumeSession()},cun:()=>{cu=null;render()},vd:()=>setMaster(master-5),vu:()=>setMaster(master+5),cc1:v=>clearSongCache(+v),cca:()=>{if(!ccArm){ccArm=true;clearTimeout(ccT);ccT=setTimeout(()=>{ccArm=false;render()},4000);render();return}clearTimeout(ccT);clearAllCache()},dl:downloadAll,enter:enterApp,skipSp:()=>{$("splash").classList.add("hid");enterApp()}};
 document.addEventListener("click",e=>{const t=e.target.closest("[data-a]");if(!t)return;const f=A[t.dataset.a];if(f)f(t.dataset.v,t)});
 document.addEventListener("input",e=>{const t=e.target;
  if(t.id==="qs"){q=t.value;$("plList").innerHTML=plList()}
  else if(t.id==="mv"){master=+t.value;LS.set("sc-vol",master);setT("mvv",master+"%");applyVol()}});
 document.addEventListener("change",e=>{const t=e.target,d=t.dataset&&t.dataset.ai;if(d){aiChange(t,d);return}if(t.type!=="file")return;const f=[...t.files];t.value="";if(!f.length)return;
  if(t.dataset.imp)saveImport(+t.dataset.imp,f[0]).then(render);else importFiles(f)});
-let sdr=null;const seekAt=e=>{if(!sdr||!sdr.isConnected)return;const r=sdr.getBoundingClientRect();if(r.width>0)seekTo((e.clientX-r.left)/r.width)};
-document.addEventListener("pointerdown",e=>{const k=e.target.closest(".sk.on");if(!k)return;sdr=k;try{k.setPointerCapture(e.pointerId)}catch{}seekAt(e)});
-document.addEventListener("pointermove",e=>{if(sdr)seekAt(e)});
-const endSeek=()=>{if(sdr){sdr=null;persist()}};document.addEventListener("pointerup",endSeek);document.addEventListener("pointercancel",endSeek);
+let sk=null;
+const sAt=e=>{const k=sk&&sk.k;if(!k||!k.isConnected)return;const r=k.getBoundingClientRect();if(r.width<=0)return;const f=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));sk.did=true;if(k.classList.contains("vsl"))setMaster(Math.round(f*20)*5);else seekTo(f)};
+document.addEventListener("pointerdown",e=>{const k=e.target.closest&&e.target.closest(".sk.on,.vsl");if(k)sk={k,x:e.clientX,y:e.clientY,t:Date.now(),d:false,id:e.pointerId}});
+document.addEventListener("pointermove",e=>{if(!sk)return;const dx=e.clientX-sk.x,dy=e.clientY-sk.y;
+ if(!sk.d){if(Math.abs(dy)>10&&Math.abs(dy)>=Math.abs(dx)){sk=null;return}if(Math.abs(dx)>14&&Math.abs(dx)>Math.abs(dy)*1.5){sk.d=true;try{sk.k.setPointerCapture(sk.id)}catch{}}}
+ if(sk&&sk.d)sAt(e)});
+document.addEventListener("pointerup",e=>{if(!sk)return;const o=sk,v=o.k.classList.contains("vsl");if(!o.d&&!v&&Math.abs(e.clientX-o.x)<10&&Math.abs(e.clientY-o.y)<10&&Date.now()-o.t<500)sAt(e);sk=null;if(o.did){persist();if(!v)toast("Lompat ke "+fmt(S.elapsed))}});
+document.addEventListener("pointercancel",()=>{sk=null});
 let dr=null;
 document.addEventListener("pointerdown",e=>{const g=e.target.closest(".grip");if(!g)return;const r=g.closest("[data-song]");dr={id:+r.dataset.song,sess:r.dataset.sess,row:r,over:null};r.classList.add("drag");try{g.setPointerCapture(e.pointerId)}catch{}e.preventDefault()});
 document.addEventListener("pointermove",e=>{if(!dr)return;const el=document.elementFromPoint(e.clientX,e.clientY),r=el&&el.closest&&el.closest("[data-song]"),ok=r&&r.dataset.sess===dr.sess&&+r.dataset.song!==dr.id?r:null;
@@ -547,7 +560,7 @@ async function downloadAll(){
 function enterApp(){$("splash").classList.add("hid");render();if(restored){restored=false;toast("Sesi dipulihkan — pencet Play untuk lanjut.")}}
 function reDownload(){$("splash").classList.remove("hid");sm="idle";spR();scrollTo(0,0)}
 
-render();checkCache();
+render();checkCache();if(restored&&!cu){restored=false;toast("Sesi dipulihkan — pencet Play untuk lanjut.")}
 </script>
 </body>
 </html>
