@@ -1,6 +1,27 @@
 <!DOCTYPE html>
 <html lang="id">
-<head>
+<head><style>
+@font-face {
+  font-family: "Optimistic";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("/fonts/OptimisticAI_VF_Optimized.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Optimistic Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/OptimisticMono_W_TextRegular.woff2") format("woff2");
+}
+:where(html) {
+  font-family: "Optimistic", system-ui, sans-serif;
+}
+:where(code, pre, kbd, samp) {
+  font-family: "Optimistic Mono", ui-monospace, monospace;
+}
+</style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Sound Cue - Wedding Ulfa & Adimas</title>
@@ -20,7 +41,7 @@
 .song{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid #262c35;border-radius:12px;margin-top:8px;background:#14181e}
 .song.playing{border-color:#10b981;background:#12281f} .song .num{width:28px;height:28px;border-radius:99px;background:#262c35;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
 .song.playing .num{background:#10b981;color:#04120d}
-input[type=file]{display:none}
+input[type=file]{position:absolute;left:-9999px;opacity:0;width:1px;height:1px;pointer-events:none} .file-label{position:relative;overflow:hidden}
 select,input[type=text]{width:100%;background:#0f1115;color:#fff;border:1px solid #333;padding:9px;border-radius:10px;margin-top:6px}
 .nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:#151922;border-top:1px solid #262c35;display:flex;z-index:20}
 .nav button{flex:1;background:none;border:0;color:#9aa7b2;padding:10px 2px;font-size:11px;cursor:pointer} .nav button.on{color:#10b981;font-weight:800}
@@ -42,7 +63,7 @@ label.switch{display:flex;gap:8px;align-items:center;font-size:13px;margin-top:8
     <div id="panelImport">
       <p class="muted">Pilih file MP3 dari HP. Nanti otomatis dicocokkan ke lagu di rundown. Kalau ada yang nggak cocok, kamu bisa pilih manual.</p>
       <label class="btn btn-green" style="display:block;text-align:center">📂 PILIH FILE LAGU (BISA BANYAK)<input id="fileInput" type="file" accept="audio/*,.mp3,.m4a,.wav" multiple></label>
-      <p class="small">Setelah deploy ke GitHub, tombol ini jalan normal karena ini HTML polos. Di preview sini file picker dibatasi, jadi pakai file ini setelah deploy.</p>
+      <p class="small">Setelah deploy ke GitHub, tombol ini jalan normal karena ini HTML polos. Kalau 1 file di atas 15 MB, progres akan kelihatan diam lama karena lagi nyimpen ke IndexedDB. Idealnya 3-4 MB per lagu (128kbps). Di preview sini file picker dibatasi, jadi pakai file ini setelah deploy.</p>
       <div id="importList"></div>
     </div>
     <div id="panelRepo" class="hidden">
@@ -153,7 +174,60 @@ function toggleKusuma(){kusumaOn=document.getElementById('kusumaToggle').checked
 function showPage(p,btn){['beranda','playlist','jadwal','checklist'].forEach(x=>document.getElementById('page-'+x).classList.toggle('hidden',x!==p)); document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('on')); if(btn) btn.classList.add('on'); renderAll()}
 function enterApp(){document.getElementById('importScreen').style.display='none'; document.getElementById('app').style.display='block'; document.getElementById('bottomNav').style.display='flex'; renderAll()}
 async function updateFileStatus(){let all=await getAllFiles(); let map={}; all.forEach(f=>map[f.songId]=f); let total=20, done=all.length, pct=Math.round(done/total*100); document.getElementById('pct').textContent=pct+'%'; document.getElementById('progBar').style.width=pct+'%'; document.getElementById('progText').textContent=done+' dari '+total+' lagu siap • '+pct+'%'; let html=''; SESSIONS.forEach(s=>{s.songs.forEach(song=>{let f=map[song.id]; html+='<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #222;font-size:12px"><span>'+song.title+' - '+song.artist+'</span><span>'+(f?'✅ IndexedDB':'⏳ Belum')+'</span></div>'})}); document.getElementById('fileStatus').innerHTML=html; return map}
-document.getElementById('fileInput').addEventListener('change', async e=>{let files=[...e.target.files]; if(!files.length) return; document.getElementById('progText').textContent='Mengimport '+files.length+' file...'; let list=document.getElementById('importList'); list.innerHTML=''; for(let i=0;i<files.length;i++){let file=files[i]; let lower=file.name.toLowerCase(); let matched=null; outer: for(let s of SESSIONS){for(let song of s.songs){if(song.keys.some(k=>lower.includes(k))){matched=song; break outer}}} let div=document.createElement('div'); div.className='card'; div.style.margin='8px 0'; if(matched){await saveFile(matched.id,file,file.name); div.innerHTML='<b>'+file.name+'</b><br><span class="small">→ '+matched.title+' - '+matched.artist+' ✅ Tersimpan di IndexedDB</span>'} else {div.innerHTML='<b>'+file.name+'</b><br><span class="small">Tidak ketemu cocok otomatis. Pilih manual:</span><select data-file="'+i+'"><option value="">-- Pilih Lagu --</option>'+SESSIONS.flatMap(s=>s.songs).map(sg=>'<option value="'+sg.id+'">'+sg.title+' - '+sg.artist+'</option>').join('')+'</select><button class="btn btn-dark" style="margin-top:6px" onclick="saveManual(this,''+i+'')">Simpan ke Lagu Ini</button>'; div.dataset.fileName=file.name; window._pendingFiles=window._pendingFiles||{}; window._pendingFiles[i]=file} list.appendChild(div); let pct=Math.round((i+1)/files.length*100); document.getElementById('pct').textContent=pct+'%'; document.getElementById('progBar').style.width=pct+'%'; document.getElementById('progText').textContent='Import '+(i+1)+' dari '+files.length+' • '+pct+'%'} await updateFileStatus(); renderAll(); alert('Import selesai. Cek list di bawah, kalau ada yang belum cocok, pilih manual.')});
+
+document.getElementById('fileInput').addEventListener('change', async e=>{
+  let files=[...e.target.files];
+  if(!files.length){ alert('Tidak ada file terpilih'); return; }
+  let totalSize=files.reduce((a,f)=>a+f.size,0);
+  document.getElementById('progText').textContent='Membaca '+files.length+' file • Total '+(totalSize/1024/1024).toFixed(1)+' MB';
+  document.getElementById('progDetail').textContent='File besar butuh waktu lebih lama, jangan tutup halaman. Kalau 1 file di atas 15 MB, kompres dulu ke 128kbps biar cepet.';
+  let list=document.getElementById('importList'); list.innerHTML='';
+  // kasih waktu UI update dulu sebelum kerja berat
+  await new Promise(r=>setTimeout(r,100));
+  for(let i=0;i<files.length;i++){
+    let file=files[i];
+    let sizeMB=(file.size/1024/1024).toFixed(1);
+    document.getElementById('progText').textContent='Menyimpan '+(i+1)+' dari '+files.length+' • '+file.name+' • '+sizeMB+' MB';
+    document.getElementById('progDetail').textContent='Mohon tunggu, lagi nyimpen ke IndexedDB...';
+    await new Promise(r=>setTimeout(r,60));
+    try{
+      if(file.size>25*1024*1024){
+        let div=document.createElement('div'); div.className='card'; div.style.margin='8px 0'; div.innerHTML='<b>'+file.name+'</b> • '+sizeMB+' MB<br><span style="color:#f59e0b">⚠ File kegedean (di atas 25 MB). Kemungkinan bikin lambat / gagal. Kompres ke 128kbps dulu, target 3-4 MB per lagu.</span>';
+        list.appendChild(div);
+      }
+      let lower=file.name.toLowerCase();
+      let matched=null;
+      outer: for(let s of SESSIONS){ for(let song of s.songs){ if(song.keys.some(k=>lower.includes(k))){ matched=song; break outer; } } }
+      let div=document.createElement('div'); div.className='card'; div.style.margin='8px 0';
+      if(matched){
+        await saveFile(matched.id,file,file.name);
+        div.innerHTML='<b>'+file.name+'</b> • '+sizeMB+' MB<br><span class="small">→ '+matched.title+' - '+matched.artist+' ✅ Tersimpan di IndexedDB</span>';
+        list.appendChild(div);
+      } else {
+        div.innerHTML='<b>'+file.name+'</b> • '+sizeMB+' MB<br><span class="small">Tidak ketemu cocok otomatis. Pilih manual:</span><select><option value="">-- Pilih Lagu --</option>'+SESSIONS.flatMap(s=>s.songs).map(sg=>'<option value="'+sg.id+'">'+sg.title+' - '+sg.artist+'</option>').join('')+'</select><button class="btn btn-dark" style="margin-top:6px">Simpan ke Lagu Ini</button>';
+        window._pendingFiles=window._pendingFiles||{}; window._pendingFiles[i]=file;
+        list.appendChild(div);
+        let btn=div.querySelector('button');
+        btn.onclick=async ()=>{
+          let sel=div.querySelector('select'); let songId=sel.value; if(!songId) return alert('Pilih lagu dulu');
+          await saveFile(songId,file,file.name);
+          div.innerHTML='<b>'+file.name+'</b> → Tersimpan ✅';
+          await updateFileStatus(); renderAll();
+        };
+      }
+    }catch(err){
+      let div=document.createElement('div'); div.className='card'; div.innerHTML='<b>'+file.name+'</b> ❌ Gagal: '+(err.message||err)+' • Coba kompres file ke 128kbps, max 15 MB per lagu';
+      list.appendChild(div);
+    }
+    let pct=Math.round((i+1)/files.length*100);
+    document.getElementById('pct').textContent=pct+'%';
+    document.getElementById('progBar').style.width=pct+'%';
+    document.getElementById('progText').textContent='Import '+(i+1)+' dari '+files.length+' • '+pct+'%';
+  }
+  await updateFileStatus(); renderAll();
+  document.getElementById('progDetail').textContent='Selesai. Kalau ada yang belum cocok, pilih manual di list.';
+  e.target.value='';
+});
 async function saveManual(btn, idx){let sel=btn.parentElement.querySelector('select'); let songId=sel.value; if(!songId) return alert('Pilih lagu dulu'); let file=window._pendingFiles[idx]; await saveFile(songId,file,file.name); btn.parentElement.innerHTML='<b>'+file.name+'</b> → Tersimpan ✅'; await updateFileStatus(); renderAll()}
 async function downloadFromRepo(){let allSongs=SESSIONS.flatMap(s=>s.songs); document.getElementById('progText').textContent='Download dari repo dimulai...'; for(let i=0;i<allSongs.length;i++){let song=allSongs[i]; let ok=false; for(let path of ['./audio/'+song.file,'./'+song.file]){try{let r=await fetch(path); if(r.ok){let blob=await r.blob(); await saveFile(song.id,blob,song.file); ok=true; break}}catch(e){}} document.getElementById('progDetail').textContent='Lagu '+(i+1)+' dari '+allSongs.length+' • '+song.title+(ok?' ✅':' ❌ tidak ketemu'); let pct=Math.round((i+1)/allSongs.length*100); document.getElementById('pct').textContent=pct+'%'; document.getElementById('progBar').style.width=pct+'%'} await updateFileStatus(); alert('Download dari repo selesai. Yang gagal akan jalan mode timer.')}
 async function playCurrent(){let song=curSong(); if(!song){if(SESSIONS[curS].mute){document.getElementById('laguTitle').textContent='AKAD - MUTE SEMUA'; document.getElementById('laguArtist').textContent='Jangan putar lagu selama akad'; document.getElementById('remain').textContent='MUTE'; return} return} document.getElementById('laguTitle').textContent=song.title+' - '+song.artist; document.getElementById('laguArtist').textContent='Sesi '+SESSIONS[curS].title+' • File: '+song.file; elapsed=0; let f=await getFile(song.id); if(f){let url=URL.createObjectURL(f.blob); audio.src=url; audio.play().catch(()=>{}); document.getElementById('fileNote').textContent='Status file: dari IndexedDB - '+f.name} else {audio.removeAttribute('src'); audio.load(); document.getElementById('fileNote').textContent='Status file: belum ada di IndexedDB - Mode Timer ('+fmt(song.dur)+')'; startTimerFallback()} renderAll()}
@@ -173,9 +247,9 @@ let pl=document.getElementById('page-playlist'); let html='<div class="card"><h2
 let jd=document.getElementById('page-jadwal'); let jh='<div class="card"><h2>Jadwal - Timeline</h2><p class="muted">Patokan: 07:30 mulai, 08:00 keluarga pria datang. Jam setelahnya estimasi, bisa mundur kalau sesi di-loop lama atau akad molor.</p></div>'; SESSIONS.forEach((sess,si)=>{jh+='<div class="card"><span class="badge">'+sess.jam+'</span> <b>'+sess.title+'</b><p class="muted">Untuk: '+sess.untuk+'</p><p class="small">Durasi 1x putar: '+(sess.songs.reduce((a,b)=>a+(b.dur||0),0)?fmt(sess.songs.reduce((a,b)=>a+(b.dur||0),0)):'Mengikuti prosesi')+' • '+sess.songs.length+' lagu • Status: '+(si<curS?'Selesai':si===curS?'Berjalan':'Menunggu')+'</p></div>'}); jd.innerHTML=jh;
 let ck=document.getElementById('page-checklist'); ck.innerHTML='<div class="card"><h2>Checklist Sebelum Acara</h2>'+['Cek speaker','Cek mic MC','Cek kabel','Cek file lagu di IndexedDB','Cek volume awal','Cek listrik'].map(t=>'<label style="display:block;padding:8px 0;border-bottom:1px solid #222"><input type="checkbox"> '+t+'</label>').join('')+'</div><div class="card"><h2>Catatan Volume & MC</h2><p class="muted">• Nadin: 0-2:00 RENDAH, 2:10 FULL<br>• Akad: MUTE<br>• Sungkeman: Loop sampai MC bilang lanjut<br>• Kusuma Wijaya: hanya jika keluarga pria sudah datang jam 08:00</p></div><div class="card"><h2>File Lagu - IndexedDB</h2><p class="muted">File di-import dari HP dan disimpan di IndexedDB. Buka layar awal lagi untuk import ulang.</p><button class="btn btn-amber" onclick="document.getElementById('importScreen').style.display='block'">↩ KEMBALI KE LAYAR IMPORT</button><button class="btn btn-dark" style="margin-top:8px" onclick="clearAllFiles()">Hapus Semua File di IndexedDB</button><div id="checklistFiles"></div></div>'; updateFileStatus().then(map=>{let el=document.getElementById('checklistFiles'); if(!el) return; let h=''; SESSIONS.forEach(s=>s.songs.forEach(song=>{h+='<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #222;font-size:12px"><span>'+song.title+'</span><span>'+(map[song.id]?'✅ '+map[song.id].name:'⏳ Belum')+'</span></div>'})); el.innerHTML=h});
 }
-async function importSingle(e, songId){let f=e.target.files[0]; if(!f) return; await saveFile(songId,f,f.name); alert('Tersimpan ke '+songId+' di IndexedDB'); await updateFileStatus(); renderAll()}
+async function importSingle(e, songId){let f=e.target.files[0]; if(!f) return; let sz=(f.size/1024/1024).toFixed(1); document.getElementById('progText') && (document.getElementById('progText').textContent='Menyimpan '+f.name+' • '+sz+' MB...'); try{ await saveFile(songId,f,f.name); alert('Tersimpan '+f.name+' ('+sz+' MB) ke IndexedDB'); }catch(err){ alert('Gagal: '+err.message+' • File kegedean? Kompres ke 128kbps'); } await updateFileStatus(); renderAll(); e.target.value='';}
 async function clearAllFiles(){if(!confirm('Hapus semua file di IndexedDB?')) return; let tx=db.transaction('files','readwrite'); tx.objectStore('files').clear(); tx.oncomplete=async()=>{await updateFileStatus(); renderAll(); alert('Dihapus')}} 
 init();
 </script>
-</body>
+<script>(function(){var loc=location.href.replace(/#.*$/,"");var ATTR_NAMES=["data-product-id","data-productid","data-product_id","product-id","productid","product_id","data-source-entity-id","source-entity-id","source_entity_id","data-product","data-metadata","data-meta"];var DATASET_KEYS=["productId","productid","product_id","sourceEntityId","sourceentityid","source_entity_id","product","metadata","meta"];function readProductId(value){if(typeof value!=="string"||value.length===0)return null;if(/^[0-9]{6,}$/.test(value))return value;var match=value.match(/(?:product(?:_|-)?id|source(?:_|-)?entity(?:_|-)?id)["'=:\s]+([0-9]{6,})/i);return match?match[1]:null}function extractProductId(start){for(var node=start;node&&node!==document.body;node=node.parentElement){for(var i=0;i<ATTR_NAMES.length;i++){var attrValue=node.getAttribute&&node.getAttribute(ATTR_NAMES[i]);var attrProductId=readProductId(attrValue);if(attrProductId)return attrProductId}var dataset=node.dataset||null;if(dataset){for(var j=0;j<DATASET_KEYS.length;j++){var dataValue=dataset[DATASET_KEYS[j]];var dataProductId=readProductId(dataValue);if(dataProductId)return dataProductId}}}return null}function isInlineMediaSlotElement(node){return !!(node&&node.getAttribute&&node.getAttribute("data-clippy-inline-media-slot")!==null)}function findInlineMediaSlot(start){for(var node=start;node&&node!==document.body;node=node.parentElement){if(isInlineMediaSlotElement(node))return node}return null}function readInlineMediaUrl(node){if(!node)return null;return node.getAttribute&&((node.getAttribute("data-clippy-inline-media-url")||node.getAttribute("data-url")||node.getAttribute("data_url")))||node.href||null}function stripHash(url){return String(url).replace(/#.*$/,"")}function urlsMatch(a,b){if(!a||!b)return false;try{return stripHash(new URL(a,loc).href)===stripHash(new URL(b,loc).href)}catch(_){return stripHash(a)===stripHash(b)}}function isFirstPartyReelUrl(value){try{var url=new URL(value,loc);if(url.protocol!=="https:")return false;var host=url.hostname.toLowerCase();var supported=host==="instagram.com"||host.endsWith(".instagram.com")||host==="facebook.com"||host.endsWith(".facebook.com");return supported&&/\/reels?\//i.test(url.pathname)}catch(_){return false}}function isInlineMediaUrlClick(node,href){var slot=findInlineMediaSlot(node);if(!slot)return false;var slotUrl=readInlineMediaUrl(slot);if(slotUrl)return urlsMatch(href,slotUrl);return isFirstPartyReelUrl(href)}function findDataHref(start){for(var node=start;node&&node!==document.body;node=node.parentElement){if(node.getAttribute){var href=node.getAttribute("data-href")||node.getAttribute("data-url");if(href)return{href:href,node:node}}}return null}var nativeOpen=window.open;window.open=function(url){if(parent!==window&&typeof url==="string"&&/^https?:\/\//.test(url)){if(navigator.userActivation&&navigator.userActivation.isActive)parent.postMessage({type:"ecto:usercontent-link-click",href:url},"*");return null}return nativeOpen?nativeOpen.apply(window,arguments):null};document.addEventListener("click",function(e){var target=e.target instanceof Element?e.target:null;if(!target)return;if(parent===window)return;var a=target.closest?target.closest("a[href]"):null;if(a&&a.href&&/^https?:\/\//.test(a.href)&&a.href.replace(/#.*$/,"")!==loc){if(isInlineMediaUrlClick(a,a.href))return;var productId=extractProductId(target)||extractProductId(a);if(productId){e.preventDefault();parent.postMessage({type:"ecto-artifact-link-click",productId:productId},"*");return}e.preventDefault();parent.postMessage({type:"ecto:usercontent-link-click",href:a.href},"*");return}var dataHref=findDataHref(target);if(dataHref&&/^https?:\/\//.test(dataHref.href)&&dataHref.href.replace(/#.*$/,"")!==loc){if(isInlineMediaUrlClick(dataHref.node,dataHref.href))return;e.preventDefault();parent.postMessage({type:"ecto:usercontent-link-click",href:dataHref.href},"*")}},true)})();</script><script>(function(){var FOCUS_TYPE="ecto:artifact-focus-request";var CLOSE_TYPE="ecto:artifact-close-request";function focusArtifactDocument(){var body=document.body;if(!body)return;try{window.focus();}catch(e){}if(!body.hasAttribute("tabindex"))body.setAttribute("tabindex","-1");try{body.focus({preventScroll:true});}catch(e){try{body.focus();}catch(e2){}}}window.addEventListener("message",function(event){if(event.source!==window.parent)return;var data=event.data;if(!data||typeof data!=="object"||data.type!==FOCUS_TYPE)return;if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",focusArtifactDocument,{once:true});return;}focusArtifactDocument();});window.addEventListener("keydown",function(event){if(event.key!=="Escape")return;window.setTimeout(function(){if(event.defaultPrevented)return;window.parent.postMessage({type:CLOSE_TYPE},"*");},0);});})();</script></body>
 </html>
