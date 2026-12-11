@@ -158,7 +158,8 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-conte
     <section class="card" style="padding:12px">
       <button id="btnPlayPause" class="btn btn-em" onclick="togglePlay()">▶ PLAY SESI</button>
       <div class="grid2" style="margin-top:8px">
-        <button class="btn btn-ghost btn-small" onclick="nextSession()">NEXT SESI →</button>
+        <button class="btn btn-ghost btn-small" onclick="prevSong()">⏮ PREV LAGU</button>
+<button class="btn btn-ghost btn-small" onclick="nextSession()">NEXT SESI →</button>
         <button class="btn btn-small" style="background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.6);color:#FCD34D;font-weight:800" onclick="skipSong()">⏭ LEWATI LAGU</button>
       </div>
       <div class="grid2" style="margin-top:8px">
@@ -236,7 +237,7 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-conte
     <section class="card" id="settingBox">
       <h2 style="margin:0;font-size:15px;font-weight:900">⚙️ Setting — Import &amp; Urutan</h2>
       <p style="margin:6px 0 0;font-size:12px;line-height:1.5;color:rgba(255,255,255,.7)">Repo GitHub tetap jalan. Import di sini buat darurat: kalau 1 file di repo gagal / belum ke-push, kamu bisa ambil file dari HP dan timpa lagu itu. Import tersimpan di HP ini, tidak ke-upload ke GitHub, dan prioritasnya di atas file repo.</p>
-      <input type="file" id="globalImport" accept="audio/*,.mp3" multiple style="display:none" onchange="handleImportFiles(this.files);this.value=''">
+      <input type="file" id="globalImport" accept="audio/*,.mp3" multiple style="display:none" onchange="handleImportFiles(this)">
       <button class="btn btn-em btn-small" style="margin-top:12px" onclick="document.getElementById('globalImport').click()">📂 Import File MP3 dari HP</button>
       <p style="margin:8px 0 0;font-size:11px;line-height:1.5;color:rgba(255,255,255,.55)">Tips: nama file import yang sama persis dengan nama di list akan otomatis nyangkut ke lagu itu. Kalau namanya beda, import lewat tombol Import di lagu-nya langsung.</p>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
@@ -427,6 +428,12 @@ function renderChecklist(){
   document.getElementById("checkList").innerHTML=CHECKS.map(c=>`<button class="checkrow" onclick="toggleCheck('${c.key}')"><span class="checkbox ${checkState[c.key]?"on":""}">${checkState[c.key]?"✓":""}</span><span style="font-size:14px;font-weight:800;${checkState[c.key]?"text-decoration:line-through;color:rgba(255,255,255,.6)":""}">${c.label}</span></button>`).join("");
 }
 function toggleCheck(k){checkState[k]=!checkState[k];localStorage.setItem("sc-checklist",JSON.stringify(checkState));renderChecklist()}
+function normName(s){return (s||"").toLowerCase().replace(/\.[a-z0-9]+$/,"").replace(/[^a-z0-9]/g,"")}
+function findSongForFile(name){let n=normName(name);let hit=SONGS.find(function(s){return normName(getFilename(s))===n});if(hit)return hit;hit=SONGS.find(function(s){return normName(s.title)===n});if(hit)return hit;hit=SONGS.find(function(s){return n.indexOf(normName(s.title))>=0||normName(s.title).indexOf(n)>=0});return hit||null}
+let _pendingImport=[];
+async function handleImportFiles(inp){let files=Array.from(inp.files||[]);if(!files.length)return;let ok=0;let no=[];_pendingImport=[];for(let f of files){let s=findSongForFile(f.name);if(s){try{let url=URL.createObjectURL(f);blobUrls[s.id]=url;cacheStatus[s.id]="found";downloadStatus[s.id]="done";try{if("caches" in window){let c=await caches.open(CACHE);await c.put("./"+getFilename(s),new Response(f))}}catch{};ok++}catch{no.push(f)}}else{_pendingImport.push(f);no.push(f)}}let msg=document.getElementById("importMsg");if(msg)msg.textContent=ok+" dari "+files.length+" file kecocokan otomatis. "+(no.length?no.length+" file belum cocok — pilih manual di bawah.":"Semua cocok!");inp.value="";toast(ok+" file di-import. "+(no.length?no.length+" belum cocok, pilih manual.":""));renderAll();renderImportList()}
+function renderImportList(){let el=document.getElementById("importList");if(!el)return;if(!_pendingImport.length){el.innerHTML="";return}let h="";for(let i=0;i<_pendingImport.length;i++){let f=_pendingImport[i];h+='<div style="background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:10px"><p style="margin:0;font-size:13px;font-weight:900;word-break:break-all">'+f.name+'</p><select id="impSel-'+i+'" style="width:100%;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.15);color:#fff;border-radius:10px;padding:8px;margin-top:8px"><option value="">— Pilih lagu —</option>'+SONGS.map(function(s){return '<option value="'+s.id+'">'+s.title+' — '+s.artist+'</option>'}).join("")+'</select><button class="btn btn-em btn-xs" style="margin-top:8px" onclick="assignImport('+i+')">Simpan ke lagu ini</button></div>'}el.innerHTML=h}
+async function assignImport(i){let f=_pendingImport[i];if(!f)return;let sel=document.getElementById("impSel-"+i);let id=parseInt(sel.value||"0",10);if(!id){toast("Pilih lagu dulu.");return}let s=SONGS.find(function(x){return x.id===id});let url=URL.createObjectURL(f);blobUrls[id]=url;cacheStatus[id]="found";downloadStatus[id]="done";try{if("caches" in window){let c=await caches.open(CACHE);await c.put("./"+getFilename(s),new Response(f))}}catch{};_pendingImport.splice(i,1);toast("Tersimpan: "+f.name+" ke "+s.title);renderImportList();renderAll()}
 function renderFileList(){
   let cached=SONGS.filter(s=>downloadStatus[s.id]==="done"||downloadStatus[s.id]==="cached"||blobUrls[s.id]).length;
   document.getElementById("cacheCountBtn").textContent=cached;
@@ -461,6 +468,7 @@ function finishSession(){if(!state.session)return;let sess=state.session;finishS
 function finishSessionBy(sess){state.finished[sess]=true;let idx=ORDER.indexOf(sess);let next=ORDER[idx+1];if(sess==="AKAD")toast("Akad selesai — Sesi C (Nadin) siap dimainkan. Pencet Play Sesi C.");else if(next)toast(`Sesi ${sess} selesai — ${next==="AKAD"?"Sesi Akad":"Sesi "+next} siap dimainkan. Pencet Play Sesi berikutnya.`);else toast(`Sesi ${sess} selesai — semua sesi sudah dimainkan.`);renderAll()}
 function nextSession(){if(!state.session){playSession("A");return}let idx=ORDER.indexOf(state.session);let cur=state.session;state.finished[cur]=true;let next=ORDER[idx+1];if(!next){finishSessionBy(cur);toast("Semua sesi sudah dimainkan.");return}unlockAudio();playSession(next);toast(`${cur==="AKAD"?"Akad":"Sesi "+cur} selesai — ${next==="AKAD"?"Sesi Akad":"Sesi "+next} dimulai.`)}
 function skipSong(){let s=currentSong();if(!s||!state.session||state.session==="AKAD")return;toast("Lewati — "+s.title);advanceSong(true)}
+function prevSong(){let s=currentSong();if(!s||!state.session||state.session==="AKAD")return;let list=playable(state.session);let idx=list.findIndex(x=>x.id===s.id);if(idx>0){startSongObj(list[idx-1]);toast("Kembali — "+list[idx-1].title);return}if(state.putaran>1){state.putaran-=1;startSongObj(list[list.length-1],state.putaran);toast("Kembali ke putaran "+state.putaran);return}startSongObj(list[list.length-1]);toast("Kembali ke lagu terakhir sesi — "+list[list.length-1].title)}
 function manualNext(){advanceSong(false)}
 function advanceSong(skipped){
   let sess=state.session;if(!sess||sess==="AKAD")return;let song=currentSong();if(!song)return;
@@ -512,7 +520,7 @@ setInterval(()=>{
 },1000);
 function askReset(){if(!state.confirmReset){state.confirmReset=true;document.getElementById("btnReset").textContent="Tekan Lagi untuk Reset";document.getElementById("btnCancelReset").classList.remove("hidden");renderAll();return}doReset()}
 function cancelReset(){state.confirmReset=false;document.getElementById("btnReset").textContent="↺ Reset Semua";document.getElementById("btnCancelReset").classList.add("hidden");renderAll()}
-function doReset(){state.session=null;state.songId=null;state.playing=false;state.elapsed=0;state.remaining=0;state.putaran=1;state.finished={};state.played={};state.keluarga=false;state.confirmReset=false;state.muted=false;state.mode="timer";state.audioDur=null;try{audio.pause()}catch{};document.getElementById("btnReset").textContent="↺ Reset Semua";document.getElementById("btnCancelReset").classList.add("hidden");toast("Semua direset.");renderAll()}
+function doReset(){state.session=null;state.songId=null;state.playing=false;state.elapsed=0;state.remaining=0;state.putaran=1;state.finished={};state.played={};state.keluarga=false;state.confirmReset=false;state.muted=false;state.mode="timer";state.audioDur=null;state.openSess=null;searchQuery="";try{audio.pause();audio.removeAttribute("src");audio.load()}catch{};let si=document.getElementById("playlistSearch");if(si)si.value="";document.getElementById("btnReset").textContent="↺ Reset Semua";document.getElementById("btnCancelReset").classList.add("hidden");toast("Semua direset.");showPage("beranda");window.scrollTo(0,0)}
 // ---- SPLASH / DOWNLOAD CACHE ----
 function renderSplashList(){
   let list=document.getElementById("splashList");let cached=SONGS.filter(s=>downloadStatus[s.id]==="done"||downloadStatus[s.id]==="cached"||blobUrls[s.id]).length;
