@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Sound Cue - Wedding Ulfa & Adimas</title>
+<style>
+*{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;background:#0f1115;color:#eef2f5}
+.wrap{max-width:480px;margin:0 auto;min-height:100vh;padding-bottom:78px}
+.top{position:sticky;top:0;z-index:10;background:#0f1115;padding:12px 14px 10px;border-bottom:1px solid #222}
+.top h1{font-size:18px;margin:0} .top p{margin:2px 0 0;color:#9aa7b2;font-size:12px}
+.card{background:#181c22;border:1px solid #262c35;border-radius:14px;padding:12px;margin:12px 12px 0}
+.card h2{font-size:15px;margin:0 0 6px} .muted{color:#9aa7b2;font-size:12px;line-height:1.5} .small{font-size:12px;color:#9aa7b2}
+.btn{border:0;border-radius:12px;padding:12px 14px;font-weight:700;cursor:pointer;width:100%}
+.btn-green{background:#10b981;color:#04120d} .btn-dark{background:#262c35;color:#fff} .btn-amber{background:#f59e0b;color:#111} .btn-red{background:#ef4444;color:#fff}
+.btn-row{display:flex;gap:8px} .btn-row .btn{flex:1}
+.big-time{font-size:34px;font-weight:800;letter-spacing:.5px} .prog{height:10px;background:#262c35;border-radius:99px;overflow:hidden;margin:8px 0} .prog i{display:block;height:100%;background:#10b981;width:0%}
+.badge{display:inline-block;background:#262c35;border-radius:99px;padding:3px 8px;font-size:11px;margin:2px 2px 0 0}
+.badge-on{background:#10b981;color:#04120d} .badge-warn{background:#f59e0b;color:#111} .badge-red{background:#ef4444;color:#fff}
+.song{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid #262c35;border-radius:12px;margin-top:8px;background:#14181e}
+.song.playing{border-color:#10b981;background:#12281f} .song .num{width:28px;height:28px;border-radius:99px;background:#262c35;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
+.song.playing .num{background:#10b981;color:#04120d}
+input[type=file]{display:none}
+select,input[type=text]{width:100%;background:#0f1115;color:#fff;border:1px solid #333;padding:9px;border-radius:10px;margin-top:6px}
+.nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:#151922;border-top:1px solid #262c35;display:flex;z-index:20}
+.nav button{flex:1;background:none;border:0;color:#9aa7b2;padding:10px 2px;font-size:11px;cursor:pointer} .nav button.on{color:#10b981;font-weight:800}
+.nav b{display:block;font-size:18px}
+#importScreen{position:fixed;inset:0;background:#0f1115;z-index:50;overflow:auto}
+#importScreen .inner{max-width:480px;margin:0 auto;padding:18px}
+.bigPct{font-size:56px;font-weight:900;text-align:center;margin:6px 0}
+.tabs{display:flex;gap:8px;margin:12px 0} .tabs button{flex:1;padding:10px;border-radius:10px;border:1px solid #333;background:#181c22;color:#fff;cursor:pointer} .tabs button.on{background:#10b981;color:#04120d;border-color:#10b981}
+.hidden{display:none!important}
+label.switch{display:flex;gap:8px;align-items:center;font-size:13px;margin-top:8px}
+</style>
+</head>
+<body>
+<div id="importScreen">
+  <div class="inner">
+    <h1 style="font-size:22px;margin:6px 0 2px">Wedding Ulfa &amp; Adimas</h1>
+    <p class="muted">Sound Cue - Siapkan lagu dulu sebelum acara. File disimpan di IndexedDB HP kamu, jadi pas acara jalan nggak perlu download ulang.</p>
+    <div class="tabs"><button id="tabImport" class="on" onclick="showImportTab('import')">Import dari HP</button><button id="tabRepo" onclick="showImportTab('repo')">Download dari Repo</button></div>
+    <div id="panelImport">
+      <p class="muted">Pilih file MP3 dari HP. Nanti otomatis dicocokkan ke lagu di rundown. Kalau ada yang nggak cocok, kamu bisa pilih manual.</p>
+      <label class="btn btn-green" style="display:block;text-align:center">📂 PILIH FILE LAGU (BISA BANYAK)<input id="fileInput" type="file" accept="audio/*,.mp3,.m4a,.wav" multiple></label>
+      <p class="small">Setelah deploy ke GitHub, tombol ini jalan normal karena ini HTML polos. Di preview sini file picker dibatasi, jadi pakai file ini setelah deploy.</p>
+      <div id="importList"></div>
+    </div>
+    <div id="panelRepo" class="hidden">
+      <p class="muted">Download dari folder yang sama dengan index.html, atau folder <b>audio/</b>. Cocok kalau file MP3 sudah kamu taruh di repo GitHub.</p>
+      <button class="btn btn-amber" onclick="downloadFromRepo()">⬇ DOWNLOAD SEMUA DARI REPO</button>
+    </div>
+    <div class="card">
+      <div class="bigPct" id="pct">0%</div>
+      <div class="prog"><i id="progBar"></i></div>
+      <p id="progText" class="muted" style="text-align:center">Belum ada file. Import dulu atau download dari repo.</p>
+      <p id="progDetail" class="small" style="text-align:center"></p>
+      <div id="fileStatus"></div>
+    </div>
+    <button class="btn btn-green" onclick="enterApp()">MASUK KE APLIKASI →</button>
+    <button class="btn btn-dark" style="margin-top:8px" onclick="enterApp()">Lewati - Mode Timer Saja</button>
+    <p class="small" style="text-align:center;margin-top:10px">File yang sudah di-import tersimpan di IndexedDB, tidak hilang saat refresh.</p>
+  </div>
+</div>
+
+<div class="wrap" id="app" style="display:none">
+  <div class="top"><h1>Wedding Ulfa &amp; Adimas</h1><p>Operator Sound • Mulai 07:30 • <span id="clock">--:--:--</span> • <span id="elapsedTop">00:00:00</span></p></div>
+
+  <div id="page-beranda">
+    <div class="card">
+      <span class="badge badge-on" id="sesiBadge">SESI 1 dari 8</span> <span class="badge" id="loopBadge">Putaran 1</span>
+      <h2 id="sesiTitle">Persiapan &amp; Kedatangan Keluarga</h2>
+      <p class="muted" id="sesiUntuk">Untuk: Backsound saat tamu datang &amp; prepare sebelum acara mulai, jam 07:30</p>
+      <p class="muted" id="sesiJam">Estimasi mulai: 07:30 • Lagu 1 dari 6 di sesi ini</p>
+      <label class="switch" id="kusumaWrap"><input type="checkbox" id="kusumaToggle" checked onchange="toggleKusuma()"> Keluarga Pria Sudah Datang (Kusuma Wijaya ikut diputar)</label>
+    </div>
+    <div class="card">
+      <span class="badge" id="nowBadge">NOW PLAYING</span>
+      <h2 id="laguTitle" style="font-size:20px">Cantik - Saxophone</h2>
+      <p class="muted" id="laguArtist">Sesi Persiapan • File: 01-cantik-saxophone.mp3</p>
+      <div class="big-time"><span id="remain">04:21</span> <span style="font-size:14px;color:#9aa7b2">sisa • <span id="elapsedSong">00:00</span></span></div>
+      <div class="prog"><i id="songProg"></i></div>
+      <p class="muted" id="volNote">Volume normal</p>
+      <p class="small" id="fileNote">Status file: belum dicek</p>
+      <div class="btn-row" style="margin-top:10px"><button class="btn btn-green" id="playBtn" onclick="togglePlaySession()">▶ PLAY SESI</button><button class="btn btn-dark" onclick="nextSongManual()">Lewati Lagu ›</button></div>
+      <button class="btn btn-amber" style="margin-top:8px" onclick="nextSession()">SELESAI SESI → LANJUT KE SESI BERIKUTNYA</button>
+      <p class="small">Selama belum pencet Next Sesi, lagu akan berulang. Contoh: sesi ada 3 lagu, habis lagu 3 balik lagi ke lagu 1.</p>
+    </div>
+    <div class="card">
+      <h2>Berikutnya</h2>
+      <p id="nextSesi" style="font-weight:700;margin:4px 0">Pengantin Pria Memasuki Meja Akad</p>
+      <p class="muted" id="nextUntuk">Untuk: Mengiringi pengantin pria jalan menuju meja akad</p>
+      <p class="small" id="nextJam">Estimasi mulai: 07:56 • 1 lagu</p>
+    </div>
+    <div class="card"><h2>Cara Pakai Cepat</h2><p class="muted">1. Import lagu di awal. 2. Pencet Play Sesi. 3. Biarin muter otomatis + loop. 4. Kalau MC bilang lanjut, pencet Selesai Sesi.</p></div>
+  </div>
+
+  <div id="page-playlist" class="hidden"></div>
+  <div id="page-jadwal" class="hidden"></div>
+  <div id="page-checklist" class="hidden"></div>
+</div>
+
+<nav class="nav" id="bottomNav" style="display:none">
+  <button class="on" onclick="showPage('beranda',this)"><b>▶</b>Beranda</button>
+  <button onclick="showPage('playlist',this)"><b>🎵</b>Playlist</button>
+  <button onclick="showPage('jadwal',this)"><b>🕐</b>Jadwal</button>
+  <button onclick="showPage('checklist',this)"><b>☑</b>Checklist</button>
+</nav>
+<audio id="audio" preload="auto"></audio>
+<script>
+const SESSIONS=[
+{id:'persiapan',title:'Persiapan & Kedatangan Keluarga',untuk:'Backsound saat tamu datang & prepare sebelum acara mulai, jam 07:30',berikutnya:'Pengantin Pria Memasuki Meja Akad',jam:'07:30',songs:[
+{id:'01',title:'Cantik',artist:'Saxophone',dur:261,file:'01-cantik-saxophone.mp3',keys:['cantik']},
+{id:'02',title:'Beautiful in White',artist:'Saxophone',dur:298,file:'02-beautiful-in-white-saxophone.mp3',keys:['beautiful']},
+{id:'03',title:'Kusuma Wijaya',artist:'Nugraha Pawestri',dur:266,file:'03-kusuma-wijaya.mp3',keys:['kusuma']},
+{id:'04',title:'Janji Suci',artist:'Saxophone',dur:197,file:'04-janji-suci-saxophone.mp3',keys:['janji']},
+{id:'05',title:'A Thousand Years',artist:'Saxophone',dur:261,file:'05-a-thousand-years-saxophone.mp3',keys:['thousand']},
+{id:'06',title:'Lagu Pernikahan Kita',artist:'Saxophone',dur:261,file:'06-lagu-pernikahan-kita-saxophone.mp3',keys:['pernikahan','kita','sax']},
+]},
+{id:'pria',title:'Pengantin Pria Memasuki Meja Akad',untuk:'Mengiringi pengantin pria jalan menuju meja akad',berikutnya:'Prosesi Akad - Mute Semua',jam:'07:56',songs:[{id:'07',title:"Al I'Tirof",artist:'Saxophone',dur:249,file:'07-al-itirof-saxophone.mp3',keys:['tirof',"i'tirof"]}]},
+{id:'akad',title:'Prosesi Akad - MUTE',untuk:'Prosesi akad berlangsung, musik WAJIB mute',berikutnya:'Pengantin Wanita Memasuki Meja Akad',jam:'08:00',songs:[],mute:true},
+{id:'wanita',title:'Pengantin Wanita Memasuki Meja Akad',untuk:'Mengiringi pengantin wanita jalan menuju meja akad, volume diatur khusus',berikutnya:'Penandatanganan Dokumen & Pemasangan Cincin',jam:'08:30',songs:[{id:'08',title:'Diakhir Perang',artist:'Nadin Amizah',dur:239,file:'08-nadin-amizah-diakhir-perang.mp3',keys:['nadin','diakhir','perang']}]},
+{id:'ttd',title:'Penandatanganan Dokumen & Pemasangan Cincin',untuk:'Backsound saat tanda tangan dokumen & pasang cincin',berikutnya:'Sungkeman',jam:'08:40',songs:[{id:'09',title:'Sampai Jadi Debu',artist:'Banda Neira',dur:409,file:'09-banda-neira-sampai-jadi-debu.mp3',keys:['debu','banda']}]},
+{id:'sungkeman',title:'Sungkeman',untuk:'Backsound sungkeman ke orang tua, loop sampai MC bilang lanjut',berikutnya:'Foto Setelah Akad Bersama Keluarga Inti',jam:'08:50',songs:[{id:'10',title:'Sholat Badar',artist:'Saxophone',dur:257,file:'10-sholat-badar-saxophone.mp3',keys:['sholat','badar']}]},
+{id:'foto',title:'Foto Setelah Akad Bersama Keluarga Inti',untuk:'Backsound saat foto bersama keluarga inti setelah akad',berikutnya:'Persiapan Memasuki Area Resepsi',jam:'09:00',songs:[
+{id:'11',title:'Asmalibrasi',artist:'Soegi Bornean',dur:255,file:'11-asmalibrasi-soegi-bornean.mp3',keys:['asmalibrasi']},
+{id:'12',title:'2001x',artist:'Adrian Khalif',dur:205,file:'12-2001x-adrian-khalif.mp3',keys:['2001']},
+{id:'13',title:'Nanti Kita Seperti Ini',artist:'Batas Senja',dur:210,file:'13-nanti-kita-seperti-ini-batas-senja.mp3',keys:['nanti kita']},
+{id:'14',title:'Rusuk',artist:'Gery Gany',dur:256,file:'14-rusuk-gery-gany.mp3',keys:['rusuk']},
+{id:'15',title:'Nothing Gonna Change My Love For You',artist:'Saxophone',dur:248,file:'15-nothing-gonna-change-saxophone.mp3',keys:['nothing','sax']},
+{id:'16',title:'Nothing Gonna Change My Live For You',artist:'George Bensoj',dur:243,file:'16-nothing-gonna-change-george-benson.mp3',keys:['nothing','benson','bensoj']},
+{id:'17',title:'Dahlia',artist:'Sadewok',dur:261,file:'17-dahlia-sadewok.mp3',keys:['dahlia']},
+]},
+{id:'resepsi',title:'Persiapan Memasuki Area Resepsi',untuk:'Backsound transisi sebelum masuk area resepsi',berikutnya:'Selesai - Resepsi Dimulai',jam:'09:30',songs:[
+{id:'18',title:'Lagu Pernikahan Kita',artist:'Tiara Andini dan Arsy Widianto',dur:262,file:'18-lagu-pernikahan-kita-tiara-arsy.mp3',keys:['pernikahan','tiara','arsy']},
+{id:'19',title:'Bermuara',artist:'Mahalini dan Rizky Febian',dur:0,file:'19-bermuara-mahalini-rizky.mp3',keys:['bermuara']},
+{id:'20',title:'Masa ini, Nanti dan Masa Indah Lainnya',artist:'Nuca',dur:276,file:'20-masa-ini-nanti-nucca.mp3',keys:['masa ini','nuca']},
+]},
+];
+let curS=0, curIdx=0, loop=1, playing=false, kusumaOn=true, timer=null, elapsed=0, startTime=null;
+let db=null;
+const audio=document.getElementById('audio');
+function fmt(s){if(!s) return 'Manual'; s=Math.max(0,Math.floor(s)); let m=Math.floor(s/60), d=s%60; return String(m).padStart(2,'0')+':'+String(d).padStart(2,'0')}
+function showImportTab(m){document.getElementById('tabImport').className=m==='import'?'on':''; document.getElementById('tabRepo').className=m==='repo'?'on':''; document.getElementById('panelImport').classList.toggle('hidden',m!=='import'); document.getElementById('panelRepo').classList.toggle('hidden',m!=='repo')}
+function openDB(){return new Promise((res,rej)=>{let r=indexedDB.open('SoundCueDB',1); r.onupgradeneeded=e=>{let d=e.target.result; if(!d.objectStoreNames.contains('files')) d.createObjectStore('files',{keyPath:'songId'})}; r.onsuccess=e=>{db=e.target.result; res(db)}; r.onerror=e=>rej(e)})}
+function saveFile(songId, blob, name){return new Promise((res,rej)=>{let tx=db.transaction('files','readwrite'); tx.objectStore('files').put({songId,blob,name,ts:Date.now()}); tx.oncomplete=()=>res(); tx.onerror=e=>rej(e)})}
+function getFile(songId){return new Promise((res)=>{if(!db) return res(null); let tx=db.transaction('files','readonly'); let q=tx.objectStore('files').get(songId); q.onsuccess=()=>res(q.result||null); q.onerror=()=>res(null)})}
+function getAllFiles(){return new Promise((res)=>{if(!db) return res([]); let tx=db.transaction('files','readonly'); let q=tx.objectStore('files').getAll(); q.onsuccess=()=>res(q.result||[]); q.onerror=()=>res([])})}
+function deleteFile(songId){return new Promise((res)=>{let tx=db.transaction('files','readwrite'); tx.objectStore('files').delete(songId); tx.oncomplete=()=>res()})}
+async function init(){await openDB(); renderAll(); updateFileStatus(); setInterval(()=>{let n=new Date(); document.getElementById('clock').textContent=n.toLocaleTimeString('id-ID'); if(startTime){let d=Math.floor((Date.now()-startTime)/1000); document.getElementById('elapsedTop').textContent=fmt(d)}},1000)}
+function eligibleSongs(sIdx){let s=SESSIONS[sIdx]; if(sIdx===0 && !kusumaOn) return s.songs.filter(x=>x.id!=='03'); return s.songs}
+function curSong(){let list=eligibleSongs(curS); return list[curIdx]||null}
+function toggleKusuma(){kusumaOn=document.getElementById('kusumaToggle').checked; if(curS===0 && curSong() && curSong().id==='03' && !kusumaOn) nextSongManual(); renderAll()}
+function showPage(p,btn){['beranda','playlist','jadwal','checklist'].forEach(x=>document.getElementById('page-'+x).classList.toggle('hidden',x!==p)); document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('on')); if(btn) btn.classList.add('on'); renderAll()}
+function enterApp(){document.getElementById('importScreen').style.display='none'; document.getElementById('app').style.display='block'; document.getElementById('bottomNav').style.display='flex'; renderAll()}
+async function updateFileStatus(){let all=await getAllFiles(); let map={}; all.forEach(f=>map[f.songId]=f); let total=20, done=all.length, pct=Math.round(done/total*100); document.getElementById('pct').textContent=pct+'%'; document.getElementById('progBar').style.width=pct+'%'; document.getElementById('progText').textContent=done+' dari '+total+' lagu siap • '+pct+'%'; let html=''; SESSIONS.forEach(s=>{s.songs.forEach(song=>{let f=map[song.id]; html+='<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #222;font-size:12px"><span>'+song.title+' - '+song.artist+'</span><span>'+(f?'✅ IndexedDB':'⏳ Belum')+'</span></div>'})}); document.getElementById('fileStatus').innerHTML=html; return map}
+document.getElementById('fileInput').addEventListener('change', async e=>{let files=[...e.target.files]; if(!files.length) return; document.getElementById('progText').textContent='Mengimport '+files.length+' file...'; let list=document.getElementById('importList'); list.innerHTML=''; for(let i=0;i<files.length;i++){let file=files[i]; let lower=file.name.toLowerCase(); let matched=null; outer: for(let s of SESSIONS){for(let song of s.songs){if(song.keys.some(k=>lower.includes(k))){matched=song; break outer}}} let div=document.createElement('div'); div.className='card'; div.style.margin='8px 0'; if(matched){await saveFile(matched.id,file,file.name); div.innerHTML='<b>'+file.name+'</b><br><span class="small">→ '+matched.title+' - '+matched.artist+' ✅ Tersimpan di IndexedDB</span>'} else {div.innerHTML='<b>'+file.name+'</b><br><span class="small">Tidak ketemu cocok otomatis. Pilih manual:</span><select data-file="'+i+'"><option value="">-- Pilih Lagu --</option>'+SESSIONS.flatMap(s=>s.songs).map(sg=>'<option value="'+sg.id+'">'+sg.title+' - '+sg.artist+'</option>').join('')+'</select><button class="btn btn-dark" style="margin-top:6px" onclick="saveManual(this,''+i+'')">Simpan ke Lagu Ini</button>'; div.dataset.fileName=file.name; window._pendingFiles=window._pendingFiles||{}; window._pendingFiles[i]=file} list.appendChild(div); let pct=Math.round((i+1)/files.length*100); document.getElementById('pct').textContent=pct+'%'; document.getElementById('progBar').style.width=pct+'%'; document.getElementById('progText').textContent='Import '+(i+1)+' dari '+files.length+' • '+pct+'%'} await updateFileStatus(); renderAll(); alert('Import selesai. Cek list di bawah, kalau ada yang belum cocok, pilih manual.')});
+async function saveManual(btn, idx){let sel=btn.parentElement.querySelector('select'); let songId=sel.value; if(!songId) return alert('Pilih lagu dulu'); let file=window._pendingFiles[idx]; await saveFile(songId,file,file.name); btn.parentElement.innerHTML='<b>'+file.name+'</b> → Tersimpan ✅'; await updateFileStatus(); renderAll()}
+async function downloadFromRepo(){let allSongs=SESSIONS.flatMap(s=>s.songs); document.getElementById('progText').textContent='Download dari repo dimulai...'; for(let i=0;i<allSongs.length;i++){let song=allSongs[i]; let ok=false; for(let path of ['./audio/'+song.file,'./'+song.file]){try{let r=await fetch(path); if(r.ok){let blob=await r.blob(); await saveFile(song.id,blob,song.file); ok=true; break}}catch(e){}} document.getElementById('progDetail').textContent='Lagu '+(i+1)+' dari '+allSongs.length+' • '+song.title+(ok?' ✅':' ❌ tidak ketemu'); let pct=Math.round((i+1)/allSongs.length*100); document.getElementById('pct').textContent=pct+'%'; document.getElementById('progBar').style.width=pct+'%'} await updateFileStatus(); alert('Download dari repo selesai. Yang gagal akan jalan mode timer.')}
+async function playCurrent(){let song=curSong(); if(!song){if(SESSIONS[curS].mute){document.getElementById('laguTitle').textContent='AKAD - MUTE SEMUA'; document.getElementById('laguArtist').textContent='Jangan putar lagu selama akad'; document.getElementById('remain').textContent='MUTE'; return} return} document.getElementById('laguTitle').textContent=song.title+' - '+song.artist; document.getElementById('laguArtist').textContent='Sesi '+SESSIONS[curS].title+' • File: '+song.file; elapsed=0; let f=await getFile(song.id); if(f){let url=URL.createObjectURL(f.blob); audio.src=url; audio.play().catch(()=>{}); document.getElementById('fileNote').textContent='Status file: dari IndexedDB - '+f.name} else {audio.removeAttribute('src'); audio.load(); document.getElementById('fileNote').textContent='Status file: belum ada di IndexedDB - Mode Timer ('+fmt(song.dur)+')'; startTimerFallback()} renderAll()}
+function startTimerFallback(){clearInterval(timer); timer=setInterval(()=>{elapsed++; let song=curSong(); if(!song) return; let remain=Math.max(0,(song.dur||0)-elapsed); document.getElementById('remain').textContent=fmt(remain); document.getElementById('elapsedSong').textContent=fmt(elapsed); let pct=song.dur?Math.min(100,elapsed/song.dur*100):0; document.getElementById('songProg').style.width=pct+'%'; updateVolNote(); if(song.dur && elapsed>=song.dur){clearInterval(timer); autoNext()}},1000)}
+function updateVolNote(){let song=curSong(); if(!song) return; if(song.id==='08'){if(elapsed<120) document.getElementById('volNote').textContent='VOLUME RENDAH - jangan full sampai 2:00'; else if(elapsed<130) document.getElementById('volNote').textContent='SIAP NAIKKAN - 2:10 naikkan jadi FULL'; else document.getElementById('volNote').textContent='VOLUME FULL'} else document.getElementById('volNote').textContent='Volume normal'}
+audio.addEventListener('timeupdate',()=>{if(!audio.duration) return; elapsed=Math.floor(audio.currentTime); let remain=Math.max(0,audio.duration-elapsed); document.getElementById('remain').textContent=fmt(remain); document.getElementById('elapsedSong').textContent=fmt(elapsed); document.getElementById('songProg').style.width=(elapsed/audio.duration*100)+'%'; updateVolNote()});
+audio.addEventListener('ended',()=>{autoNext()});
+audio.addEventListener('error',()=>{startTimerFallback()});
+function autoNext(){let list=eligibleSongs(curS); if(curIdx<list.length-1){curIdx++; playCurrent()} else {curIdx=0; loop++; playCurrent()}}
+function togglePlaySession(){let s=SESSIONS[curS]; if(s.mute){playing=!playing; document.getElementById('playBtn').textContent=playing?'⏸ PAUSE SESI (MUTE)':'▶ PLAY SESI (MUTE)'; document.getElementById('laguTitle').textContent=playing?'AKAD - MUTE SEMUA':'AKAD - Siap Mute'; return} if(playing){playing=false; audio.pause(); clearInterval(timer); document.getElementById('playBtn').textContent='▶ PLAY SESI'} else {playing=true; if(!startTime) startTime=Date.now(); document.getElementById('playBtn').textContent='⏸ PAUSE SESI'; playCurrent()}}
+function nextSongManual(){let list=eligibleSongs(curS); if(curIdx<list.length-1) curIdx++; else {curIdx=0; loop++} playCurrent()}
+function nextSession(){audio.pause(); clearInterval(timer); playing=false; document.getElementById('playBtn').textContent='▶ PLAY SESI'; if(curS<SESSIONS.length-1){curS++; curIdx=0; loop=1; renderAll(); alert('Lanjut ke: '+SESSIONS[curS].title)} else alert('Semua sesi selesai - Resepsi dimulai')}
+function jumpTo(sIdx, idx){curS=sIdx; let list=eligibleSongs(sIdx); let song=SESSIONS[sIdx].songs[idx]; curIdx=list.findIndex(x=>x.id===song.id); if(curIdx<0) curIdx=0; playing=true; document.getElementById('playBtn').textContent='⏸ PAUSE SESI'; playCurrent(); showPage('beranda',document.querySelector('.nav button'))}
+function renderAll(){
+let s=SESSIONS[curS]; document.getElementById('sesiBadge').textContent='SESI '+(curS+1)+' dari '+SESSIONS.length; document.getElementById('loopBadge').textContent='Putaran '+loop; document.getElementById('sesiTitle').textContent=s.title; document.getElementById('sesiUntuk').textContent='Untuk: '+s.untuk; let list=eligibleSongs(curS); document.getElementById('sesiJam').textContent='Estimasi mulai: '+s.jam+' • Lagu '+(list.length?curIdx+1:0)+' dari '+list.length+' di sesi ini'; document.getElementById('kusumaWrap').style.display=curS===0?'flex':'none'; let ns=SESSIONS[Math.min(curS+1,SESSIONS.length-1)]; document.getElementById('nextSesi').textContent=curS<SESSIONS.length-1?ns.title:'Selesai - Resepsi Dimulai'; document.getElementById('nextUntuk').textContent=curS<SESSIONS.length-1?'Untuk: '+ns.untuk:'Semua sesi selesai'; document.getElementById('nextJam').textContent=curS<SESSIONS.length-1?'Estimasi mulai: '+ns.jam+' • '+ns.songs.length+' lagu':'';
+let pl=document.getElementById('page-playlist'); let html='<div class="card"><h2>Playlist - Semua Sesi</h2><p class="muted">Tap lagu untuk lompat ke lagu itu. Lagu yang sedang diputar ada highlight hijau.</p></div>'; SESSIONS.forEach((sess,si)=>{html+='<div class="card"><span class="badge '+(si===curS?'badge-on':'')+'">'+(si===curS?'▶ SEDANG MAIN':'SESI '+(si+1))+'</span><h2>'+sess.title+'</h2><p class="muted">Untuk: '+sess.untuk+'</p><p class="small">Berikutnya: '+sess.berikutnya+' • Estimasi: '+sess.jam+' • '+sess.songs.length+' lagu</p>'; if(sess.mute) html+='<p class="small" style="color:#ef4444">🔇 MUTE - Jangan putar lagu</p>'; sess.songs.forEach((song,idx)=>{let isCur=si===curS && eligibleSongs(curS).findIndex(x=>x.id===song.id)===curIdx && playing; html+='<div class="song '+(isCur?'playing':'')+'" onclick="jumpTo('+si+','+idx+')"><div class="num">'+(idx+1)+'</div><div style="flex:1"><b>'+song.title+'</b><div class="small">'+song.artist+' • '+fmt(song.dur)+' • '+song.file+'</div></div><span>'+(isCur?'🎵':'›')+'</span></div>' + '<label class="btn btn-dark" style="display:block;text-align:center;padding:8px;font-size:12px;margin-top:6px">Import untuk lagu ini<input type="file" accept="audio/*" onchange="importSingle(event,''+song.id+'')"></label>'}); html+='</div>'}); pl.innerHTML=html;
+let jd=document.getElementById('page-jadwal'); let jh='<div class="card"><h2>Jadwal - Timeline</h2><p class="muted">Patokan: 07:30 mulai, 08:00 keluarga pria datang. Jam setelahnya estimasi, bisa mundur kalau sesi di-loop lama atau akad molor.</p></div>'; SESSIONS.forEach((sess,si)=>{jh+='<div class="card"><span class="badge">'+sess.jam+'</span> <b>'+sess.title+'</b><p class="muted">Untuk: '+sess.untuk+'</p><p class="small">Durasi 1x putar: '+(sess.songs.reduce((a,b)=>a+(b.dur||0),0)?fmt(sess.songs.reduce((a,b)=>a+(b.dur||0),0)):'Mengikuti prosesi')+' • '+sess.songs.length+' lagu • Status: '+(si<curS?'Selesai':si===curS?'Berjalan':'Menunggu')+'</p></div>'}); jd.innerHTML=jh;
+let ck=document.getElementById('page-checklist'); ck.innerHTML='<div class="card"><h2>Checklist Sebelum Acara</h2>'+['Cek speaker','Cek mic MC','Cek kabel','Cek file lagu di IndexedDB','Cek volume awal','Cek listrik'].map(t=>'<label style="display:block;padding:8px 0;border-bottom:1px solid #222"><input type="checkbox"> '+t+'</label>').join('')+'</div><div class="card"><h2>Catatan Volume & MC</h2><p class="muted">• Nadin: 0-2:00 RENDAH, 2:10 FULL<br>• Akad: MUTE<br>• Sungkeman: Loop sampai MC bilang lanjut<br>• Kusuma Wijaya: hanya jika keluarga pria sudah datang jam 08:00</p></div><div class="card"><h2>File Lagu - IndexedDB</h2><p class="muted">File di-import dari HP dan disimpan di IndexedDB. Buka layar awal lagi untuk import ulang.</p><button class="btn btn-amber" onclick="document.getElementById('importScreen').style.display='block'">↩ KEMBALI KE LAYAR IMPORT</button><button class="btn btn-dark" style="margin-top:8px" onclick="clearAllFiles()">Hapus Semua File di IndexedDB</button><div id="checklistFiles"></div></div>'; updateFileStatus().then(map=>{let el=document.getElementById('checklistFiles'); if(!el) return; let h=''; SESSIONS.forEach(s=>s.songs.forEach(song=>{h+='<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #222;font-size:12px"><span>'+song.title+'</span><span>'+(map[song.id]?'✅ '+map[song.id].name:'⏳ Belum')+'</span></div>'})); el.innerHTML=h});
+}
+async function importSingle(e, songId){let f=e.target.files[0]; if(!f) return; await saveFile(songId,f,f.name); alert('Tersimpan ke '+songId+' di IndexedDB'); await updateFileStatus(); renderAll()}
+async function clearAllFiles(){if(!confirm('Hapus semua file di IndexedDB?')) return; let tx=db.transaction('files','readwrite'); tx.objectStore('files').clear(); tx.oncomplete=async()=>{await updateFileStatus(); renderAll(); alert('Dihapus')}} 
+init();
+</script>
+</body>
+</html>
