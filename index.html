@@ -346,7 +346,7 @@ function toast(msg){["toast1","toast2","toast3"].forEach(id=>{let el=document.ge
 function unlockAudio(){try{let ctx=new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==="suspended")ctx.resume();let o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";o.frequency.value=880;g.gain.setValueAtTime(0.0001,ctx.currentTime);g.gain.exponentialRampToValueAtTime(0.12,ctx.currentTime+0.02);g.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+0.35);o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+0.4);o.onended=()=>{try{ctx.close()}catch{}}}catch{}}
 function showPage(p){state.page=p;["beranda","playlist","jadwal","checklist"].forEach(k=>{document.getElementById("page-"+k).classList.toggle("hidden",k!==p);document.getElementById("nav-"+k).classList.toggle("active",k===p)});document.getElementById("headerTitle").textContent=p==="beranda"?"Ulfa & Adimas":p==="playlist"?"Playlist":p==="jadwal"?"Jadwal":"Checklist";renderAll()}
 function renderToggle(){let html=`<button class="toggle ${state.keluarga?"on":""}" onclick="toggleKeluarga()"><span style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:900">👥 <span>Keluarga Pria Sudah Datang</span></span><span class="pill">${state.keluarga?"ON":"OFF"}</span></button>`;["toggleWrap1","toggleWrap2","toggleWrap3"].forEach(id=>{let el=document.getElementById(id);if(el)el.innerHTML=html})}
-function toggleKeluarga(){state.keluarga=!state.keluarga;toast(state.keluarga?"Keluarga Pria sudah datang — Kusuma Wijaya ikut dimainkan.":"Keluarga Pria belum datang — Kusuma Wijaya dilewati otomatis.");renderAll()}
+function toggleKeluarga(){state.keluarga=!state.keluarga;if(state.keluarga&&state.session==="A"){let k=SONGS.find(x=>x.id===3);if(k&&state.songId!==3){startSongObj(k);toast("Keluarga Pria sudah datang — langsung play Kusuma Wijaya.");renderAll();return}}toast(state.keluarga?"Keluarga Pria sudah datang — Kusuma Wijaya ikut dimainkan.":"Keluarga Pria belum datang — Kusuma Wijaya dilewati otomatis.");renderAll()}
 function renderAll(){renderToggle();renderHome();renderPlaylist();renderJadwal();renderChecklist();renderFileList();renderSplashList()}
 function renderHome(){
   let has=!!state.session;
@@ -501,7 +501,7 @@ audio.addEventListener("timeupdate",()=>{
   // volume rule Nadin
   let s=currentSong();if(s&&s.id===8){if(state.elapsed<120)audio.volume=0.35;else if(state.elapsed<130)audio.volume=0.6;else audio.volume=1}
   else audio.volume=state.muted?0:1;
-  renderMiniOnly();
+  if(window._lastSec!==state.elapsed){window._lastSec=state.elapsed;renderAll()}else{renderMiniOnly()}
 });
 audio.addEventListener("ended",()=>{if(state.mode==="audio")advanceSong(false)});
 function renderMiniOnly(){let s=currentSong();if(s){document.getElementById("miniMeta").textContent=state.session==="AKAD"?fmt(state.elapsed)+" · AKAD":`${fmt(state.mode==="audio"&&state.audioDur?Math.max(0,state.audioDur-state.elapsed):state.remaining)} · Sesi ${state.session} · Putaran ${state.putaran}`;}}
